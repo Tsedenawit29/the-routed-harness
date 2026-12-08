@@ -1,0 +1,171 @@
+id: software/copperline-pi-router
+domain: software
+version: 1.0.0
+title: Copperline Pi-Coding-Agent Cache-Aware Router
+description: >-
+  Copperline is a 220-engineer payments company in Toronto running
+  @earendil-works/pi-coding-agent with the copperline-router plugin.
+  Sub-task runners send review, plan, and summarize tasks through the router
+  to a hosted LLM provider with prompt caching (5-min TTL, 0.10x read, 1.25x
+  write), while a usage meter, FinOps dashboard, decision traces, and runbooks
+  track spend, cache hit rate, and policy floors.
+components:
+  - id: pi-runners
+    use: software/task-runner@1.0.0
+    title: Copperline Pi Agent Fleet
+    layout: {col: 0, row: 0}
+    props:
+      processes: 8
+      tasks_per_min: 10
+      input_tokens: 8000
+      output_tokens: 600
+      cached_share_bp: 7500
+      floor_share_bp: 3500
+      retry_copies: 0
+  - id: pi-router
+    use: software/model-router@1.0.0
+    title: copperline-router Plugin
+    layout: {col: 1, row: 0}
+    props:
+      api_key: copperline-prod-key
+      budget_scope: shared
+      plan_rpm: 240
+      processes: 8
+      policy_field: floor
+      floor_paths: [review, plan]
+      floor_tier: 3
+      default_tier: 1
+      max_fallbacks: 1
+      fallback_respects_floor: true
+      economy_model: claude-haiku-4-5
+      standard_model: claude-sonnet-4-20250514
+      premium_model: claude-sonnet-4-5
+  - id: llm-provider
+    use: software/llm-provider@1.0.0
+    title: Anthropic / OpenAI Gateway
+    layout: {col: 2, row: 0}
+    props:
+      api_version: v1
+      base_latency_ms: 450
+      ms_per_output_token: 12
+      rpm_per_key: 240
+      tpm_per_key: 800000
+      economy_model: claude-haiku-4-5
+      economy_price: 25
+      standard_model: claude-sonnet-4-20250514
+      standard_price: 150
+      premium_model: claude-sonnet-4-5
+      premium_price: 300
+      output_price_multiple: 5
+      cached_price_bp: 1000
+  - id: usage-meter
+    use: software/usage-meter@1.0.0
+    title: FinOps Usage & Cache Meter
+    layout: {col: 2, row: 1}
+    props:
+      cached_field: cached_tokens
+      cached_price_bp: 1000
+      output_price_multiple: 5
+      daily_budget_minor: 15000
+  - id: ops-chat
+    use: builtin/chat@1
+    title: "#pi-router-ops"
+    layout: {col: 3, row: 1}
+    props:
+      team: tooling-oncall
+      card:
+        owner: "@tooling-oncall"
+        purpose: Engineering Slack channel #pi-router-ops receiving budget and routing alerts.
+  - id: router-traces
+    use: builtin/object_store@1
+    title: Router Decision Logs & Honeycomb Traces
+    layout: {col: 1, row: 1}
+    props:
+      role: plain
+      team: tooling-oncall
+      card:
+        owner: "@tooling-oncall"
+        purpose: >-
+          Structured decision logs (router-decisions.jsonl) and Honeycomb traces
+          recording stayCostEstimate, switchCostEstimate, and ruleFired.
+        quirks:
+          - Logs every routing decision with cache TTL state and floor policy evaluation.
+  - id: usage-table
+    use: builtin/table@1
+    title: FinOps Hourly Usage Table
+    layout: {col: 3, row: 2}
+    props:
+      source: router-traces
+      team: platform-finops
+      card:
+        owner: "@platform-finops"
+        purpose: Aggregated hourly LLM spend, cache hit rate, and model mix table backing the FinOps dashboard.
+  - id: finops-dashboard
+    use: builtin/dashboard@1
+    title: FinOps Spend & Cache Dashboard
+    layout: {col: 3, row: 0}
+    props:
+      source: usage-table
+      metric: hourly_spend_and_cache_hit_bp
+      ratio_bp: 7500
+      team: platform-finops
+      card:
+        owner: "@platform-finops"
+        purpose: Tracks hourly LLM spend, prompt cache hit rate, and model mix across Copperline's 220 engineers.
+        quirks:
+          - Cache read tokens are billed at 0.10x base input price; cache write tokens at 1.25x.
+  - id: runbooks
+    use: builtin/knowledge_base@1
+    title: Copperline Engineering Runbooks
+    layout: {col: 0, row: 1}
+    props:
+      team: tooling-oncall
+      card:
+        owner: "@tooling-oncall"
+        purpose: Copperline engineering runbooks for pi-coding-agent, copperline-router policy.yaml, swappable engines, and FinOps cache pricing.
+      docs:
+        - id: kb-copperline-router-overview
+          title: Copperline pi-coding-agent & copperline-router Runbook
+          kind: runbook
+          owner: "@tooling-oncall"
+          status: current
+          keywords:
+            - copperline
+            - pi-coding-agent
+            - policy.yaml
+            - heuristics-engine
+            - llm-suggester
+            - cache
+          lines:
+            - "Copperline (220 engineers, Toronto) runs @earendil-works/pi-coding-agent with the copperline-router plugin."
+            - "policy.yaml enforces model tier floors on payments/ and auth/ paths."
+            - "Two swappable routing engines: heuristics-engine (default) and llm-suggester."
+            - "Developer CLI commands: /route status | /route why | /route off | /route pin <model>."
+            - "Provider prompt cache TTL is 5 minutes: cache reads cost 0.10x base input price, cache writes cost 1.25x."
+            - "On-call owners: @tooling-oncall (pi-runners, pi-router, router-traces, ops-chat, runbooks), @platform-finops (llm-provider, usage-meter, usage-table, finops-dashboard), @payments-oncall (payments/ policy floors)."
+connectors:
+  - id: runners-to-router
+    from: pi-runners.tasks_out
+    to: pi-router.tasks_in
+    kind: query
+    protocol: http
+  - id: router-to-provider
+    from: pi-router.requests_out
+    to: llm-provider.requests_in
+    kind: query
+    protocol: http
+  - id: provider-to-router
+    from: llm-provider.responses_out
+    to: pi-router.responses_in
+    kind: query
+    protocol: http
+  - id: router-to-runners
+    from: pi-router.results_out
+    to: pi-runners.results_in
+    kind: query
+    protocol: http
+  - id: provider-to-meter
+    from: llm-provider.usage_out
+    to: usage-meter.usage_in
+    kind: stream
+    protocol: http
