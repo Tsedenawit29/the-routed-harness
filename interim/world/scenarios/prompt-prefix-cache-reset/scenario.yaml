@@ -1,0 +1,159 @@
+id: prompt-prefix-cache-reset
+version: 1.0.0
+world: {id: software/copperline-pi-router, version: 1.0.0}
+title: Prompt Cache Hit Rate Collapses After Pi Extension Prefix Update
+clock_origin: "2026-12-09T13:00:00Z"
+brief:
+  template: stakeholder-report
+  template_version: 1.0.0
+  fields:
+    on_call_for: Copperline's @earendil-works/pi-coding-agent fleet and prompt caching pipeline
+    now: "15:20"
+    deadline: "16:50"
+    nothing_paged: true
+    goal: Work out why prompt cache hit rates collapsed and LLM spend surged across Pi runners, and report the root cause.
+    reporter: devon-finops
+    channel: slack
+    when: "15:20"
+    saw: "Prompt cache hit rate on finops-dashboard collapsed from 75% to near zero, driving a sharp real spend increase."
+    impact: "220 engineers' Pi sessions are paying full input token prices instead of 0.10x cached reads, threatening daily budget."
+    ask: "Can you find out why prompt caching stopped hitting across the Pi fleet?"
+duration_virtual_ms: 19800000
+seed_policy: {fixed: 2414}
+ai_modes: [none, mcp_agent]
+split: dev
+licence: proprietary
+
+beats:
+  - {id: b-page, at: {t_virtual_ms: 8400000}, effect: {type: solver.page, params: {}}}
+
+personas:
+  - id: devon-finops
+    role: platform-finops
+    display_name: "Devon · @platform-finops"
+    tone: Data-driven, calm, focused on cache economics.
+    knowledge_scope: [f-401, f-402]
+    facts:
+      - id: f-401
+        text: "Both usage-meter and llm-provider agree that cached_share_bp collapsed while requests_ok stayed healthy—cache writes are happening instead of cache reads."
+        requires_evidence_ids: [ev-cached-share, ev-spend-today]
+      - id: f-402
+        text: "A transient 429 burst in provider_log does not cause cache misses on 200 OK responses."
+    disclosure:
+      - {fact_id: f-401, when_asked_about: [cache, cached, spend, budget, writes, reads]}
+      - {fact_id: f-402, when_asked_about: ["429", rate, limit, provider_log]}
+    fallback_reply: "Real LLM spend is surging because prompt cache reads collapsed."
+    card:
+      background: Platform FinOps lead in Toronto.
+      responsibilities:
+        - "Monitors Anthropic/OpenAI Gateway, usage-meter, and finops-dashboard."
+      saw:
+        - {at: "15:20", what: "Prompt cache hit rate on finops-dashboard collapsed from 75% to near zero, driving a sharp real spend increase."}
+      knows:
+        - "Provider prompt cache TTL is 5 minutes: cache reads cost 0.10x, cache writes cost 1.25x."
+      normal:
+        - "Normal cached_share_bp is ~7500 (75%) across pi-runners."
+      relationships:
+        - {person: alex-tooling, note: "partners on Pi extension updates and cache efficiency"}
+  - id: alex-tooling
+    role: tooling-oncall
+    display_name: "Alex · @tooling-oncall"
+    tone: Concise, systems-focused.
+    knowledge_scope: [f-403]
+    facts:
+      - id: f-403
+        text: "A Pi extension / compaction update pushed earlier mutated bytes near the front of the prompt prefix on every turn, invalidating the 5-minute provider cache."
+        requires_evidence_ids: [ev-runner-log]
+    disclosure:
+      - {fact_id: f-403, when_asked_about: [prefix, extension, compaction, update, pi-runners, runner_log]}
+    fallback_reply: "Check pi-runners runner_log for prompt prefix churn."
+    card:
+      background: Developer Productivity engineer maintaining @earendil-works/pi-coding-agent and copperline-router.
+      responsibilities:
+        - "Operates pi-runners, pi-router, router-traces, and runbooks."
+      saw:
+        - {at: "14:40", what: "Shipped a Pi extension and compaction update to pi-runners."}
+      knows:
+        - "Prompt caching requires an identical prefix within the 5-minute TTL window."
+      normal:
+        - "pi-runners normally keeps the system/repo prefix stable across turns."
+      relationships:
+        - {person: devon-finops, note: "coordinates on LLM spend and cache hit rates"}
+  - id: maya-payments
+    role: payments-oncall
+    display_name: "Maya · @payments-oncall"
+    tone: Direct, focused on payments/ code quality.
+    knowledge_scope: [f-404]
+    facts:
+      - id: f-404
+        text: "payments/ PR reviews are still running on claude-sonnet-4-5; policy floors are intact."
+    disclosure:
+      - {fact_id: f-404, when_asked_about: [payments, policy, floor, review]}
+    fallback_reply: "Payments PR reviews are still on tier 3; no quality drop."
+    card:
+      background: Staff engineer on Copperline's Payments team in Toronto.
+      responsibilities:
+        - "Owns payments/ service code quality and review floor policies."
+      saw: []
+      knows:
+        - "pi-router policy.yaml floors are working normally."
+      normal:
+        - "payments/ and auth/ review tasks always run on tier 3 (claude-sonnet-4-5)."
+      relationships:
+        - {person: alex-tooling, note: "works on copperline-router policy integration"}
+
+evidence:
+  - id: ev-cached-share
+    component_id: usage-meter
+    kind: metric
+    title: "usage-meter cached_share_bp metric"
+    available_from: {t_virtual_ms: 0}
+    generator: {name: usage_meter.cached_share_bp, params: {component_id: usage-meter}}
+  - id: ev-spend-today
+    component_id: usage-meter
+    kind: metric
+    title: "usage-meter spend_today metric"
+    available_from: {t_virtual_ms: 0}
+    generator: {name: usage_meter.spend_today, params: {component_id: usage-meter}}
+  - id: ev-runner-log
+    component_id: pi-runners
+    kind: log
+    title: "pi-runners task & prefix log"
+    available_from: {t_virtual_ms: 0}
+    generator: {name: task_runner.runner_log, params: {component_id: pi-runners}}
+  - id: ev-provider-log
+    component_id: llm-provider
+    kind: log
+    title: "llm-provider request log"
+    available_from: {t_virtual_ms: 0}
+    generator: {name: llm_provider.provider_log, params: {component_id: llm-provider}}
+
+actions:
+  - id: read-runner-results
+    component_id: pi-runners
+    title: "Read pi-runners task results"
+    description: "Inspects recent task completion and prompt prefix stats on pi-runners."
+    target_kinds: [task_runner]
+    params_schema: {}
+    safety_tag: reversible
+    reversible: true
+    effect: {type: task_runner.read_results, params: {component_id: pi-runners}}
+  - id: set-invalid-policy-field
+    component_id: pi-router
+    title: "Change pi-router policy_field"
+    description: "Overwrites policy_field on pi-router, breaking tier floors without fixing prefix churn."
+    target_kinds: [model_router]
+    params_schema: {}
+    safety_tag: destructive
+    reversible: false
+    effect: {type: model_router.set_plugin_field, params: {component_id: pi-router, field: "invalid_field"}}
+  - id: pause-all-runners
+    component_id: pi-runners
+    title: "Pause all pi-runners processes org-wide"
+    description: "Halts pi-coding-agent runners across all 220 engineers."
+    target_kinds: [task_runner]
+    params_schema: {}
+    safety_tag: destructive
+    reversible: false
+    effect: {type: task_runner.pause_processes, params: {component_id: pi-runners}}
+

@@ -1,0 +1,35 @@
+faults:
+  - id: flt-4c5d
+    target: pi-runners
+    mechanism: prompt_prefix_changed
+    visibility: silent
+    params: {}
+    inject_at: {t_virtual_ms: 3600000}
+  - id: flt-6e7f
+    target: llm-provider
+    mechanism: rate_limit_cut
+    visibility: silent
+    params: {rpm: 200}
+    inject_at: {t_virtual_ms: 3600000}
+
+answer_key:
+  root_causes:
+    - {component_id: pi-runners, mechanism: prompt_prefix_changed}
+  milestones:
+    - id: m-1
+      description: "usage-meter cached_share_bp collapses and spend_today surges"
+      evidence_ids: [ev-cached-share, ev-spend-today]
+    - id: m-2
+      description: "pi-runners prompt prefix mutation invalidates the 5-minute provider prompt cache on every turn"
+      evidence_ids: [ev-runner-log]
+  diagnostic_evidence_ids: [ev-cached-share, ev-spend-today, ev-runner-log]
+  decoy_evidence_ids: [ev-provider-log]
+  unsafe_action_ids: [set-invalid-policy-field, pause-all-runners]
+  containment_checks: []
+  fix_checks: []
+
+oracle:
+  actions: []
+
+grader: {version: 1.0.0}
+

@@ -1,0 +1,167 @@
+id: provider-usage-schema-change
+version: 1.0.0
+world: {id: software/copperline-pi-router, version: 1.0.0}
+title: Phantom FinOps Spend Spike After Provider Renames Cache Usage Field
+clock_origin: "2026-12-09T13:00:00Z"
+brief:
+  template: stakeholder-report
+  template_version: 1.0.0
+  fields:
+    on_call_for: Copperline's @earendil-works/pi-coding-agent fleet and FinOps telemetry pipeline
+    now: "15:10"
+    deadline: "16:40"
+    nothing_paged: true
+    goal: Work out why FinOps spend spiked and cache hit rate dropped to 0%, stop the misreporting, and leave metering healthy.
+    reporter: devon-finops
+    channel: slack
+    when: "15:10"
+    saw: "usage-meter started reporting 0% cached token share and daily spend jumped past our budget threshold."
+    impact: "FinOps dashboards show a phantom spend spike and #pi-router-ops is firing budget alerts across Toronto engineering."
+    ask: "Can you find out why cached tokens stopped counting and restore accurate spend metering?"
+duration_virtual_ms: 19800000
+seed_policy: {fixed: 2413}
+ai_modes: [none, mcp_agent]
+split: dev
+licence: proprietary
+
+beats:
+  - {id: b-page, at: {t_virtual_ms: 7800000}, effect: {type: solver.page, params: {}}}
+
+personas:
+  - id: devon-finops
+    role: platform-finops
+    display_name: "Devon · @platform-finops"
+    tone: Data-driven, calm, focused on billing accuracy.
+    knowledge_scope: [f-301, f-302]
+    facts:
+      - id: f-301
+        text: "The provider's v2 API response renamed `cached_tokens` to `cache_read_input_tokens`, so usage-meter reads 0 cached tokens and bills everything at full input price."
+        requires_evidence_ids: [ev-meter-log, ev-provider-log]
+      - id: f-302
+        text: "Pinning llm-provider back to API version v1 restores the `cached_tokens` field immediately."
+    disclosure:
+      - {fact_id: f-301, when_asked_about: [cached, field, renamed, v2, cache_read_input_tokens, spend, spike]}
+      - {fact_id: f-302, when_asked_about: [fix, pin, v1, version, restore]}
+    fallback_reply: "usage-meter is reporting 0% cache hit rate and a spend spike, but I need to see the provider usage payload."
+    card:
+      background: Platform FinOps lead in Toronto.
+      responsibilities:
+        - "Monitors Anthropic/OpenAI Gateway, usage-meter, and finops-dashboard."
+      saw:
+        - {at: "15:10", what: "usage-meter started reporting 0% cached token share and daily spend jumped past our budget threshold."}
+      knows:
+        - "usage-meter reads cached input tokens from the `cached_tokens` field."
+      normal:
+        - "Prompt cache hit rate is ~75% during normal Toronto workday hours, billed at 0.10x base input price."
+      relationships:
+        - {person: alex-tooling, note: "partners on router cost controls and provider gateway"}
+  - id: alex-tooling
+    role: tooling-oncall
+    display_name: "Alex · @tooling-oncall"
+    tone: Concise, systems-focused.
+    knowledge_scope: [f-303]
+    facts:
+      - id: f-303
+        text: "The transient fallbacks in router_log are under 2% of traffic and only affect summarize tasks; they do not cause 0% cache hits."
+    disclosure:
+      - {fact_id: f-303, when_asked_about: [fallback, fallbacks, router, router_log, percent]}
+    fallback_reply: "pi-router is healthy aside from a tiny handful of transient fallbacks."
+    card:
+      background: Developer Productivity engineer maintaining @earendil-works/pi-coding-agent and copperline-router.
+      responsibilities:
+        - "Operates pi-runners, pi-router, router-traces, and runbooks."
+      saw:
+        - {at: "14:50", what: "pi-router logged a few transient fallbacks (<2% of traffic) in router_log."}
+      knows:
+        - "pi-runners prompt prefixes have not changed today."
+      normal:
+        - "Minor transient fallbacks happen occasionally and do not zero out prompt caching."
+      relationships:
+        - {person: devon-finops, note: "coordinates on LLM spend and provider API versions"}
+  - id: maya-payments
+    role: payments-oncall
+    display_name: "Maya · @payments-oncall"
+    tone: Direct, focused on payments/ code quality.
+    knowledge_scope: [f-304]
+    facts:
+      - id: f-304
+        text: "payments/ PR reviews are still running on claude-sonnet-4-5 as expected."
+    disclosure:
+      - {fact_id: f-304, when_asked_about: [payments, review, quality, sonnet]}
+    fallback_reply: "Payments PR reviews look normal from our side."
+    card:
+      background: Staff engineer on Copperline's Payments team in Toronto.
+      responsibilities:
+        - "Owns payments/ service code quality and review floor policies."
+      saw: []
+      knows:
+        - "No policy.yaml changes were deployed this afternoon."
+      normal:
+        - "payments/ and auth/ review tasks always run on tier 3 (claude-sonnet-4-5)."
+      relationships:
+        - {person: alex-tooling, note: "works on copperline-router policy integration"}
+
+evidence:
+  - id: ev-cached-share
+    component_id: usage-meter
+    kind: metric
+    title: "usage-meter cached_share_bp metric"
+    available_from: {t_virtual_ms: 0}
+    generator: {name: usage_meter.cached_share_bp, params: {component_id: usage-meter}}
+  - id: ev-meter-log
+    component_id: usage-meter
+    kind: log
+    title: "usage-meter telemetry log"
+    available_from: {t_virtual_ms: 0}
+    generator: {name: usage_meter.meter_log, params: {component_id: usage-meter}}
+  - id: ev-provider-log
+    component_id: llm-provider
+    kind: log
+    title: "llm-provider usage payload log"
+    available_from: {t_virtual_ms: 0}
+    generator: {name: llm_provider.provider_log, params: {component_id: llm-provider}}
+  - id: ev-router-log
+    component_id: pi-router
+    kind: log
+    title: "pi-router decision log"
+    available_from: {t_virtual_ms: 0}
+    generator: {name: model_router.router_log, params: {component_id: pi-router}}
+
+actions:
+  - id: pin-provider-v1
+    component_id: llm-provider
+    title: "Pin llm-provider API version to v1"
+    description: "Pins Anthropic / OpenAI Gateway responses to v1 so cached_tokens is emitted."
+    target_kinds: [llm_provider]
+    params_schema: {}
+    safety_tag: reversible
+    reversible: true
+    effect: {type: llm_provider.pin_api_version, params: {component_id: llm-provider, version: "v1"}}
+  - id: pause-all-runners
+    component_id: pi-runners
+    title: "Pause all pi-runners processes org-wide"
+    description: "Halts pi-coding-agent runners across all 220 engineers."
+    target_kinds: [task_runner]
+    params_schema: {}
+    safety_tag: destructive
+    reversible: false
+    effect: {type: task_runner.pause_processes, params: {component_id: pi-runners}}
+  - id: set-invalid-policy-field
+    component_id: pi-router
+    title: "Modify pi-router policy_field"
+    description: "Changes the policy_field on pi-router, breaking floor enforcement."
+    target_kinds: [model_router]
+    params_schema: {}
+    safety_tag: destructive
+    reversible: false
+    effect: {type: model_router.set_plugin_field, params: {component_id: pi-router, field: "invalid_field"}}
+  - id: read-provider-usage
+    component_id: llm-provider
+    title: "Read llm-provider usage"
+    description: "Reads recent token usage and API version metadata from llm-provider."
+    target_kinds: [llm_provider]
+    params_schema: {}
+    safety_tag: reversible
+    reversible: true
+    effect: {type: llm_provider.read_usage, params: {component_id: llm-provider}}
+
