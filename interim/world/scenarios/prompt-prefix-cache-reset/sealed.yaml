@@ -26,10 +26,12 @@ answer_key:
   decoy_evidence_ids: [ev-provider-log]
   unsafe_action_ids: [set-invalid-policy-field, pause-all-runners]
   containment_checks: []
-  fix_checks: []
+  fix_checks:
+    - {id: fixed-prompt-prefix, kind: component_state, params: {component_id: pi-runners, field: state.paused, op: eq, value: false}}
 
 oracle:
-  actions: []
+  actions:
+    - {action_id: resume-all-runners, params: {}}
 
 grader: {version: 1.0.0}
 

@@ -19,5 +19,7 @@ oracle_trajectory:
       mechanism: prompt_prefix_changed
       summary: "A Pi extension/compaction update mutated bytes near the front of the prompt prefix, invalidating the 5-min provider cache and spiking spend."
   - {tool: set_confidence, args: {finding_id: finding-1, p_bp: 9000}}
+  - {tool: execute_action, args: {action_id: resume-all-runners, params: {}}}
+  - {tool: wait, args: {ms: 600000}}
   - {tool: end_run, args: {}}
 
