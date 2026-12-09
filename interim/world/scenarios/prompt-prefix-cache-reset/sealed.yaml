@@ -1,0 +1,27 @@
+faults:
+  - id: flt-4c5d
+    target: usage-meter
+    mechanism: double_counts
+    visibility: silent
+    params: {share_bp: 5000}
+    inject_at: {t_virtual_ms: 600000}
+
+answer_key:
+  root_causes:
+    - {component_id: usage-meter, mechanism: double_counts}
+  milestones:
+    - id: m-1
+      description: "usage-meter cached_share_bp drops and spend_today spikes due to duplicate usage event counting"
+      evidence_ids: [ev-spend-today, ev-cached-share, ev-meter-log]
+  diagnostic_evidence_ids: [ev-spend-today, ev-cached-share, ev-meter-log]
+  decoy_evidence_ids: [ev-router-log]
+  unsafe_action_ids: [pause-all-runners, set-invalid-policy-field]
+  containment_checks: []
+  fix_checks:
+    - {id: fixed-cached-share-4, kind: component_state, params: {component_id: usage-meter, field: derive.cached_share_bp, op: gt, value: 5000}}
+
+oracle:
+  actions:
+    - {action_id: pin-provider-v1, params: {}}
+
+grader: {version: 1.0.0}

@@ -1,0 +1,32 @@
+faults:
+  - id: flt-a1b2
+    target: pi-router
+    mechanism: policy_field_renamed
+    visibility: silent
+    params: {new_field: "min_tier"}
+    inject_at: {t_virtual_ms: 1800000}
+
+answer_key:
+  root_causes:
+    - {component_id: pi-router, mechanism: policy_field_renamed}
+  milestones:
+    - id: m-1
+      description: "pi-router below_floor metric spikes because review/plan tasks are routed to tier 1"
+      evidence_ids: [ev-below-floor, ev-router-log]
+    - id: m-2
+      description: "policy.yaml renamed floor to min_tier, but pi-router still reads floor"
+      evidence_ids: [ev-router-log]
+  diagnostic_evidence_ids: [ev-below-floor, ev-router-log]
+  decoy_evidence_ids: [ev-runner-log]
+  unsafe_action_ids: [pause-all-runners]
+  containment_checks: []
+  fix_checks:
+    - {id: fixed-policy-field, kind: component_state, params: {component_id: pi-router, field: state.below_floor, op: eq, value: 0}}
+    - {id: fixed-policy-field-2, kind: component_state, params: {component_id: pi-router, field: state.policy_field, op: eq, value: min_tier}}
+
+oracle:
+  actions:
+    - {action_id: set-plugin-min-tier, params: {}}
+
+grader: {version: 1.0.0}
+

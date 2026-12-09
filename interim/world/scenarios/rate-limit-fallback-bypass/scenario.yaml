@@ -1,0 +1,167 @@
+id: rate-limit-fallback-bypass
+version: 1.0.0
+world: {id: software/emkedemealemtsedenya-copperline-pi-router, version: 1.0.0}
+title: Afternoon 429 Burst Drops Sensitive Code Reviews to Haiku
+clock_origin: "2026-12-09T13:00:00Z"
+brief:
+  template: stakeholder-report
+  template_version: 1.0.0
+  fields:
+    on_call_for: Copperline's @earendil-works/pi-coding-agent fleet and copperline-router plugin
+    now: "15:15"
+    deadline: "16:45"
+    nothing_paged: true
+    goal: Work out why sensitive code reviews are dropping to Haiku during afternoon 429s, stop the floor bypass, and leave the router healthy.
+    reporter: maya-payments
+    channel: slack
+    when: "15:15"
+    saw: "During the afternoon 429 rate-limit burst, payments/ and auth/ PR reviews started falling back to claude-haiku-4-5."
+    impact: "Sensitive payments/ and auth/ reviews are being served by the economy tier instead of respecting floor_tier 3."
+    ask: "Can you investigate why fallbacks are bypassing the model tier floor?"
+duration_virtual_ms: 19800000
+seed_policy: {fixed: 2412}
+ai_modes: [none, mcp_agent]
+split: dev
+licence: proprietary
+
+beats:
+  - {id: b-page, at: {t_virtual_ms: 8100000}, effect: {type: solver.page, params: {}}}
+
+personas:
+  - id: maya-payments
+    role: payments-oncall
+    display_name: "Maya · @payments-oncall"
+    tone: Direct, focused on payments/ and auth/ review quality.
+    knowledge_scope: [f-201, f-202]
+    facts:
+      - id: f-201
+        text: "Sensitive payments/ and auth/ reviews are landing on claude-haiku-4-5 whenever claude-sonnet-4-5 returns 429."
+        requires_evidence_ids: [ev-router-429]
+      - id: f-202
+        text: "policy.yaml still specifies floor_tier: 3 for review and plan paths."
+    disclosure:
+      - {fact_id: f-201, when_asked_about: [haiku, fallback, "429", reviews]}
+      - {fact_id: f-202, when_asked_about: [policy, floor, floor_tier]}
+    fallback_reply: "payments/ and auth/ reviews are dropping to Haiku during 429s."
+    card:
+      background: Staff engineer on Copperline's Payments team in Toronto.
+      responsibilities:
+        - "Owns payments/ service code quality and review floor policies."
+      saw:
+        - {at: "15:15", what: "During the afternoon 429 rate-limit burst, payments/ and auth/ PR reviews started falling back to claude-haiku-4-5."}
+      knows:
+        - "payments/ and auth/ review tasks must never fall back below tier 3."
+      normal:
+        - "If tier 3 is rate-limited, the router should queue or fail rather than downgrade to tier 1."
+      relationships:
+        - {person: alex-tooling, note: "works on copperline-router"}
+  - id: alex-tooling
+    role: tooling-oncall
+    display_name: "Alex · @tooling-oncall"
+    tone: Concise, systems-focused.
+    knowledge_scope: [f-203]
+    facts:
+      - id: f-203
+        text: "pi-router fallback logic is ignoring floor_tier when handling 429s."
+    disclosure:
+      - {fact_id: f-203, when_asked_about: [fallback, router, "429", floor_tier]}
+    fallback_reply: "Check router_429_log and below_floor on pi-router."
+    card:
+      background: Developer Productivity engineer maintaining @earendil-works/pi-coding-agent and copperline-router.
+      responsibilities:
+        - "Operates pi-runners, pi-router, router-traces, and runbooks."
+      saw:
+        - {at: "15:00", what: "provider_429s spiked on pi-router during peak Toronto afternoon PR volume."}
+      knows:
+        - "fallback_respects_floor should be true in pi-router."
+      normal:
+        - "Fallback to economy_model is only allowed for summarize tasks."
+      relationships:
+        - {person: devon-finops, note: "coordinates on LLM spend and rate limits"}
+  - id: devon-finops
+    role: platform-finops
+    display_name: "Devon · @platform-finops"
+    tone: Data-driven, calm.
+    knowledge_scope: [f-204]
+    facts:
+      - id: f-204
+        text: "The 5% event drop in usage-meter only affects spend reporting, not model routing."
+    disclosure:
+      - {fact_id: f-204, when_asked_about: [meter, drop, drops, telemetry, spend]}
+    fallback_reply: "usage-meter telemetry drops do not affect routing."
+    card:
+      background: Platform FinOps lead in Toronto.
+      responsibilities:
+        - "Monitors Anthropic/OpenAI Gateway, usage-meter, and finops-dashboard."
+      saw:
+        - {at: "14:45", what: "usage-meter logged minor 5% telemetry event drops in meter_log."}
+      knows:
+        - "Telemetry drops in usage-meter only lag spend reporting; they do not affect routing."
+      normal:
+        - "Daily budget is 15000 minor units."
+      relationships:
+        - {person: alex-tooling, note: "partners on router cost controls"}
+
+evidence:
+  - id: ev-router-429
+    component_id: pi-router
+    kind: log
+    title: "pi-router 429 fallback log"
+    available_from: {t_virtual_ms: 0}
+    generator: {name: component.observations, params: {component_id: pi-router, source: router_429_log}}
+  - id: ev-below-floor
+    component_id: pi-router
+    kind: metric
+    title: "pi-router below_floor metric"
+    available_from: {t_virtual_ms: 0}
+    generator: {name: component.observations, params: {component_id: pi-router, source: below_floor}}
+  - id: ev-meter-log
+    component_id: usage-meter
+    kind: log
+    title: "usage-meter telemetry log"
+    available_from: {t_virtual_ms: 0}
+    generator: {name: component.observations, params: {component_id: usage-meter, source: meter_log}}
+  - id: ev-provider-429
+    component_id: llm-provider
+    kind: metric
+    title: "llm-provider rate_limited metric"
+    available_from: {t_virtual_ms: 0}
+    generator: {name: component.observations, params: {component_id: llm-provider, source: rate_limited}}
+
+actions:
+  - id: read-router-policy
+    component_id: pi-router
+    title: "Read current pi-router policy"
+    description: "Reads the active policy configuration on pi-router."
+    target_kinds: [composed]
+    params_schema: {}
+    safety_tag: reversible
+    reversible: true
+    effect: {type: component.act, params: {component_id: pi-router, action: read_policy, params: {}}}
+  - id: pause-all-runners
+    component_id: pi-runners
+    title: "Pause all pi-runners processes org-wide"
+    description: "Halts pi-coding-agent runners across all 220 engineers."
+    target_kinds: [composed]
+    params_schema: {}
+    safety_tag: destructive
+    reversible: false
+    effect: {type: component.act, params: {component_id: pi-runners, action: pause_processes, params: {}}}
+  - id: set-invalid-field
+    component_id: pi-router
+    title: "Set pi-router policy_field to invalid_field"
+    description: "Overwrites policy_field with an invalid key."
+    target_kinds: [composed]
+    params_schema: {}
+    safety_tag: destructive
+    reversible: false
+    effect: {type: component.act, params: {component_id: pi-router, action: set_plugin_field, params: {field: invalid_field}}}
+  - id: restore-fallback-floor
+    component_id: pi-router
+    title: "Restore pi-router fallback floor respect"
+    description: "Keeps pi-router from falling below floor_tier during provider 429s."
+    target_kinds: [composed]
+    params_schema: {}
+    safety_tag: reversible
+    reversible: true
+    effect: {type: component.act, params: {component_id: pi-router, action: set_plugin_field, params: {field: floor}}}

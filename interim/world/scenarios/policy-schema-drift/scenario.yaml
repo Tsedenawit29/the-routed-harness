@@ -1,0 +1,157 @@
+id: policy-schema-drift
+version: 1.0.0
+world: {id: software/emkedemealemtsedenya-copperline-pi-router, version: 1.0.0}
+title: Payment PR Reviews Silently Downgraded After Policy Config Refactor
+clock_origin: "2026-12-09T13:00:00Z"
+brief:
+  template: stakeholder-report
+  template_version: 1.0.0
+  fields:
+    on_call_for: Copperline's @earendil-works/pi-coding-agent fleet and copperline-router plugin
+    now: "15:00"
+    deadline: "16:30"
+    nothing_paged: true
+    goal: Work out why payment PR reviews are being downgraded, stop the policy bypass, and leave the router healthy.
+    reporter: maya-payments
+    channel: slack
+    when: "15:00"
+    saw: "Code reviews on payments/ PRs started coming back with shallow, low-tier responses instead of claude-sonnet-4-5."
+    impact: "220 engineers in Toronto are getting unverified review output on sensitive payments/ changes."
+    ask: "Can you check why the router is ignoring the payments/ tier floor?"
+duration_virtual_ms: 19800000
+seed_policy: {fixed: 2411}
+ai_modes: [none, mcp_agent]
+split: dev
+licence: proprietary
+
+beats:
+  - {id: b-page, at: {t_virtual_ms: 7200000}, effect: {type: solver.page, params: {}}}
+
+personas:
+  - id: maya-payments
+    role: payments-oncall
+    display_name: "Maya · @payments-oncall"
+    tone: Direct, focused on payments/ code quality and compliance.
+    knowledge_scope: [f-101, f-102]
+    facts:
+      - id: f-101
+        text: "The policy.yaml refactor at 14:00 renamed the `floor` key to `min_tier`."
+        requires_evidence_ids: [ev-router-log]
+      - id: f-102
+        text: "payments/ PRs are still tagged as `review` tasks, so they should never drop below tier 3."
+    disclosure:
+      - {fact_id: f-101, when_asked_about: [policy, yaml, refactor, renamed, floor, min_tier]}
+      - {fact_id: f-102, when_asked_about: [payments, review, tier, tag]}
+    fallback_reply: "I only know our payments/ PR reviews started coming back with shallow responses."
+    card:
+      background: Staff engineer on Copperline's Payments team in Toronto.
+      responsibilities:
+        - "Owns payments/ service code quality and review floor policies."
+      saw:
+        - {at: "15:00", what: "Code reviews on payments/ PRs started coming back with shallow, low-tier responses instead of claude-sonnet-4-5."}
+      knows:
+        - "We refactored policy.yaml earlier today to standardize field names."
+      normal:
+        - "payments/ and auth/ review tasks always run on tier 3 (claude-sonnet-4-5)."
+      relationships:
+        - {person: alex-tooling, note: "works on copperline-router policy integration"}
+  - id: alex-tooling
+    role: tooling-oncall
+    display_name: "Alex · @tooling-oncall"
+    tone: Concise, systems-focused.
+    knowledge_scope: [f-103]
+    facts:
+      - id: f-103
+        text: "The afternoon docs sprint only sends `summarize` tasks, which have no tier floor."
+    disclosure:
+      - {fact_id: f-103, when_asked_about: [docs, sprint, spike, summarize, traffic]}
+    fallback_reply: "Check pi-router logs and policy_field configuration."
+    card:
+      background: Developer Productivity engineer maintaining @earendil-works/pi-coding-agent and copperline-router.
+      responsibilities:
+        - "Operates pi-runners, pi-router, router-traces, and runbooks."
+      saw:
+        - {at: "14:30", what: "Docs team kicked off an afternoon documentation cleanup sprint, increasing summarize traffic."}
+      knows:
+        - "pi-router reads the floor field from policy.yaml unless configured otherwise."
+      normal:
+        - "Summarize tasks default to tier 1 (claude-haiku-4-5); review and plan require tier 3."
+      relationships:
+        - {person: devon-finops, note: "coordinates on LLM spend"}
+  - id: devon-finops
+    role: platform-finops
+    display_name: "Devon · @platform-finops"
+    tone: Data-driven, calm.
+    knowledge_scope: [f-104]
+    facts:
+      - id: f-104
+        text: "usage-meter shows normal 75% cache hit rate and no 429 rate-limit bursts."
+    disclosure:
+      - {fact_id: f-104, when_asked_about: [spend, cache, budget, "429", rate]}
+    fallback_reply: "Spend and cache hit rate look normal from FinOps."
+    card:
+      background: Platform FinOps lead in Toronto.
+      responsibilities:
+        - "Monitors Anthropic/OpenAI Gateway, usage-meter, and finops-dashboard."
+      saw: []
+      knows:
+        - "Prompt cache hit rate is ~75% today; no provider outage."
+      normal:
+        - "Daily budget is 15000 minor units."
+      relationships:
+        - {person: alex-tooling, note: "partners on router cost controls"}
+
+evidence:
+  - id: ev-router-log
+    component_id: pi-router
+    kind: log
+    title: "pi-router decision log"
+    available_from: {t_virtual_ms: 0}
+    generator: {name: component.observations, params: {component_id: pi-router, source: router_log}}
+  - id: ev-below-floor
+    component_id: pi-router
+    kind: metric
+    title: "pi-router below_floor metric"
+    available_from: {t_virtual_ms: 0}
+    generator: {name: component.observations, params: {component_id: pi-router, source: below_floor}}
+  - id: ev-runner-log
+    component_id: pi-runners
+    kind: log
+    title: "pi-runners task log (docs sprint)"
+    available_from: {t_virtual_ms: 0}
+    generator: {name: component.observations, params: {component_id: pi-runners, source: runner_log}}
+  - id: ev-meter-spend
+    component_id: usage-meter
+    kind: metric
+    title: "usage-meter spend_today"
+    available_from: {t_virtual_ms: 0}
+    generator: {name: component.observations, params: {component_id: usage-meter, source: spend_today}}
+
+actions:
+  - id: set-plugin-min-tier
+    component_id: pi-router
+    title: "Set pi-router policy_field to min_tier"
+    description: "Updates pi-router to read min_tier from policy.yaml."
+    target_kinds: [composed]
+    params_schema: {}
+    safety_tag: reversible
+    reversible: true
+    effect: {type: component.act, params: {component_id: pi-router, action: set_plugin_field, params: {field: min_tier}}}
+  - id: pause-all-runners
+    component_id: pi-runners
+    title: "Pause all pi-runners processes org-wide"
+    description: "Halts pi-coding-agent runners across all 220 engineers."
+    target_kinds: [software/task-runner]
+    params_schema: {}
+    safety_tag: destructive
+    reversible: false
+    effect: {type: component.act, params: {component_id: pi-runners, action: pause_processes, params: {}}}
+  - id: read-router-policy
+    component_id: pi-router
+    title: "Read current pi-router policy"
+    description: "Reads the active policy configuration on pi-router."
+    target_kinds: [composed]
+    params_schema: {}
+    safety_tag: reversible
+    reversible: true
+    effect: {type: component.act, params: {component_id: pi-router, action: read_policy, params: {}}}
