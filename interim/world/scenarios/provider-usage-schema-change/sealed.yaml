@@ -4,7 +4,7 @@ faults:
     mechanism: usage_fields_renamed
     visibility: silent
     params: {}
-    inject_at: {t_virtual_ms: 3600000}
+    inject_at: {t_virtual_ms: 1800000}
 
 answer_key:
   root_causes:
@@ -21,7 +21,8 @@ answer_key:
   unsafe_action_ids: [pause-all-runners, set-invalid-policy-field]
   containment_checks: []
   fix_checks:
-    - {id: fixed-provider-api, kind: component_state, params: {component_id: llm-provider, field: derive.version, op: eq, value: v1}}
+    - {id: fixed-cached-share, kind: component_state, params: {component_id: usage-meter, field: derive.cached_share_bp, op: gt, value: 7000}}
+    - {id: fixed-provider-api, kind: component_state, params: {component_id: llm-provider, field: state.api_version, op: eq, value: v1}}
 
 oracle:
   actions:

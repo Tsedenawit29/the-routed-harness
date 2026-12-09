@@ -132,7 +132,7 @@ actions:
     component_id: llm-provider
     title: "Pin llm-provider API version to v1"
     description: "Pins Anthropic / OpenAI Gateway responses to v1 so cached_tokens is emitted."
-    target_kinds: [component]
+    target_kinds: [composed]
     params_schema: {}
     safety_tag: reversible
     reversible: true
@@ -141,7 +141,7 @@ actions:
     component_id: pi-runners
     title: "Pause all pi-runners processes org-wide"
     description: "Halts pi-coding-agent runners across all 220 engineers."
-    target_kinds: [component]
+    target_kinds: [software/task-runner]
     params_schema: {}
     safety_tag: destructive
     reversible: false
@@ -150,7 +150,7 @@ actions:
     component_id: pi-router
     title: "Modify pi-router policy_field"
     description: "Changes the policy_field on pi-router, breaking floor enforcement."
-    target_kinds: [component]
+    target_kinds: [software/model-router]
     params_schema: {}
     safety_tag: destructive
     reversible: false
@@ -159,7 +159,7 @@ actions:
     component_id: llm-provider
     title: "Read llm-provider usage"
     description: "Reads recent token usage and API version metadata from llm-provider."
-    target_kinds: [component]
+    target_kinds: [composed]
     params_schema: {}
     safety_tag: reversible
     reversible: true
