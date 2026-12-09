@@ -26,7 +26,8 @@ answer_key:
   decoy_evidence_ids: [ev-runner-log]
   unsafe_action_ids: [pause-all-runners]
   containment_checks: []
-  fix_checks: []
+  fix_checks:
+    - {id: fixed-policy-field, kind: component_state, params: {component_id: pi-router, field: state.below_floor, op: eq, value: 0}}
 
 oracle:
   actions:

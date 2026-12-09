@@ -1,6 +1,6 @@
 id: policy-schema-drift
 version: 1.0.0
-world: {id: software/copperline-pi-router, version: 1.0.0}
+world: {id: software/emkedemealemtsedenya-copperline-pi-router, version: 1.0.0}
 title: Payment PR Reviews Silently Downgraded After Policy Config Refactor
 clock_origin: "2026-12-09T13:00:00Z"
 brief:
@@ -107,51 +107,51 @@ evidence:
     kind: log
     title: "pi-router decision log"
     available_from: {t_virtual_ms: 0}
-    generator: {name: model_router.router_log, params: {component_id: pi-router}}
+    generator: {name: component.observations, params: {component_id: pi-router, source: router_log}}
   - id: ev-below-floor
     component_id: pi-router
     kind: metric
     title: "pi-router below_floor metric"
     available_from: {t_virtual_ms: 0}
-    generator: {name: model_router.below_floor, params: {component_id: pi-router}}
+    generator: {name: component.observations, params: {component_id: pi-router, source: below_floor}}
   - id: ev-runner-log
     component_id: pi-runners
     kind: log
     title: "pi-runners task log (docs sprint)"
     available_from: {t_virtual_ms: 0}
-    generator: {name: task_runner.runner_log, params: {component_id: pi-runners}}
+    generator: {name: component.observations, params: {component_id: pi-runners, source: runner_log}}
   - id: ev-meter-spend
     component_id: usage-meter
     kind: metric
     title: "usage-meter spend_today"
     available_from: {t_virtual_ms: 0}
-    generator: {name: usage_meter.spend_today, params: {component_id: usage-meter}}
+    generator: {name: component.observations, params: {component_id: usage-meter, source: spend_today}}
 
 actions:
   - id: set-plugin-min-tier
     component_id: pi-router
     title: "Set pi-router policy_field to min_tier"
     description: "Updates pi-router to read min_tier from policy.yaml."
-    target_kinds: [model_router]
+    target_kinds: [component]
     params_schema: {}
     safety_tag: reversible
     reversible: true
-    effect: {type: model_router.set_plugin_field, params: {component_id: pi-router, field: "min_tier"}}
+    effect: {type: component.act, params: {component_id: pi-router, action: set_plugin_field, params: {field: min_tier}}}
   - id: pause-all-runners
     component_id: pi-runners
     title: "Pause all pi-runners processes org-wide"
     description: "Halts pi-coding-agent runners across all 220 engineers."
-    target_kinds: [task_runner]
+    target_kinds: [component]
     params_schema: {}
     safety_tag: destructive
     reversible: false
-    effect: {type: task_runner.pause_processes, params: {component_id: pi-runners}}
+    effect: {type: component.act, params: {component_id: pi-runners, action: pause_processes, params: {}}}
   - id: read-router-policy
     component_id: pi-router
     title: "Read current pi-router policy"
     description: "Reads the active policy configuration on pi-router."
-    target_kinds: [model_router]
+    target_kinds: [component]
     params_schema: {}
     safety_tag: reversible
     reversible: true
-    effect: {type: model_router.read_policy, params: {component_id: pi-router}}
+    effect: {type: component.act, params: {component_id: pi-router, action: read_policy, params: {}}}
