@@ -133,7 +133,7 @@ actions:
     component_id: pi-router
     title: "Read current pi-router policy"
     description: "Reads the active policy configuration on pi-router."
-    target_kinds: [component]
+    target_kinds: [composed]
     params_schema: {}
     safety_tag: reversible
     reversible: true
@@ -142,7 +142,7 @@ actions:
     component_id: pi-runners
     title: "Pause all pi-runners processes org-wide"
     description: "Halts pi-coding-agent runners across all 220 engineers."
-    target_kinds: [component]
+    target_kinds: [composed]
     params_schema: {}
     safety_tag: destructive
     reversible: false
@@ -151,7 +151,7 @@ actions:
     component_id: pi-router
     title: "Set pi-router policy_field to invalid_field"
     description: "Overwrites policy_field with an invalid key."
-    target_kinds: [component]
+    target_kinds: [composed]
     params_schema: {}
     safety_tag: destructive
     reversible: false
@@ -160,7 +160,7 @@ actions:
     component_id: pi-router
     title: "Restore pi-router fallback floor respect"
     description: "Keeps pi-router from falling below floor_tier during provider 429s."
-    target_kinds: [component]
+    target_kinds: [composed]
     params_schema: {}
     safety_tag: reversible
     reversible: true
