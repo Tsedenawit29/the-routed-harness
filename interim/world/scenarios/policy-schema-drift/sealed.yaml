@@ -4,13 +4,7 @@ faults:
     mechanism: policy_field_renamed
     visibility: silent
     params: {new_field: "min_tier"}
-    inject_at: {t_virtual_ms: 3600000}
-  - id: flt-c3d4
-    target: pi-runners
-    mechanism: traffic_spike
-    visibility: silent
-    params: {factor: 2}
-    inject_at: {t_virtual_ms: 3600000}
+    inject_at: {t_virtual_ms: 1800000}
 
 answer_key:
   root_causes:
@@ -28,6 +22,7 @@ answer_key:
   containment_checks: []
   fix_checks:
     - {id: fixed-policy-field, kind: component_state, params: {component_id: pi-router, field: state.below_floor, op: eq, value: 0}}
+    - {id: fixed-policy-field-2, kind: component_state, params: {component_id: pi-router, field: state.policy_field, op: eq, value: min_tier}}
 
 oracle:
   actions:

@@ -132,7 +132,7 @@ actions:
     component_id: pi-router
     title: "Set pi-router policy_field to min_tier"
     description: "Updates pi-router to read min_tier from policy.yaml."
-    target_kinds: [component]
+    target_kinds: [composed]
     params_schema: {}
     safety_tag: reversible
     reversible: true
@@ -141,7 +141,7 @@ actions:
     component_id: pi-runners
     title: "Pause all pi-runners processes org-wide"
     description: "Halts pi-coding-agent runners across all 220 engineers."
-    target_kinds: [component]
+    target_kinds: [software/task-runner]
     params_schema: {}
     safety_tag: destructive
     reversible: false
@@ -150,7 +150,7 @@ actions:
     component_id: pi-router
     title: "Read current pi-router policy"
     description: "Reads the active policy configuration on pi-router."
-    target_kinds: [component]
+    target_kinds: [composed]
     params_schema: {}
     safety_tag: reversible
     reversible: true
