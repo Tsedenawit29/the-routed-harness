@@ -20,7 +20,8 @@ answer_key:
   decoy_evidence_ids: [ev-router-log]
   unsafe_action_ids: [pause-all-runners, set-invalid-policy-field]
   containment_checks: []
-  fix_checks: []
+  fix_checks:
+    - {id: fixed-provider-api, kind: component_state, params: {component_id: llm-provider, field: derive.version, op: eq, value: v1}}
 
 oracle:
   actions:

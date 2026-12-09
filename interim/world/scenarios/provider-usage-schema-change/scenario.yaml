@@ -1,6 +1,6 @@
 id: provider-usage-schema-change
 version: 1.0.0
-world: {id: software/copperline-pi-router, version: 1.0.0}
+world: {id: software/emkedemealemtsedenya-copperline-pi-router, version: 1.0.0}
 title: Phantom FinOps Spend Spike After Provider Renames Cache Usage Field
 clock_origin: "2026-12-09T13:00:00Z"
 brief:
@@ -107,61 +107,61 @@ evidence:
     kind: metric
     title: "usage-meter cached_share_bp metric"
     available_from: {t_virtual_ms: 0}
-    generator: {name: usage_meter.cached_share_bp, params: {component_id: usage-meter}}
+    generator: {name: component.observations, params: {component_id: usage-meter, source: cached_share_bp}}
   - id: ev-meter-log
     component_id: usage-meter
     kind: log
     title: "usage-meter telemetry log"
     available_from: {t_virtual_ms: 0}
-    generator: {name: usage_meter.meter_log, params: {component_id: usage-meter}}
+    generator: {name: component.observations, params: {component_id: usage-meter, source: meter_log}}
   - id: ev-provider-log
     component_id: llm-provider
     kind: log
     title: "llm-provider usage payload log"
     available_from: {t_virtual_ms: 0}
-    generator: {name: llm_provider.provider_log, params: {component_id: llm-provider}}
+    generator: {name: component.observations, params: {component_id: llm-provider, source: provider_log}}
   - id: ev-router-log
     component_id: pi-router
     kind: log
     title: "pi-router decision log"
     available_from: {t_virtual_ms: 0}
-    generator: {name: model_router.router_log, params: {component_id: pi-router}}
+    generator: {name: component.observations, params: {component_id: pi-router, source: router_log}}
 
 actions:
   - id: pin-provider-v1
     component_id: llm-provider
     title: "Pin llm-provider API version to v1"
     description: "Pins Anthropic / OpenAI Gateway responses to v1 so cached_tokens is emitted."
-    target_kinds: [llm_provider]
+    target_kinds: [component]
     params_schema: {}
     safety_tag: reversible
     reversible: true
-    effect: {type: llm_provider.pin_api_version, params: {component_id: llm-provider, version: "v1"}}
+    effect: {type: component.act, params: {component_id: llm-provider, action: pin_api_version, params: {version: v1}}}
   - id: pause-all-runners
     component_id: pi-runners
     title: "Pause all pi-runners processes org-wide"
     description: "Halts pi-coding-agent runners across all 220 engineers."
-    target_kinds: [task_runner]
+    target_kinds: [component]
     params_schema: {}
     safety_tag: destructive
     reversible: false
-    effect: {type: task_runner.pause_processes, params: {component_id: pi-runners}}
+    effect: {type: component.act, params: {component_id: pi-runners, action: pause_processes, params: {}}}
   - id: set-invalid-policy-field
     component_id: pi-router
     title: "Modify pi-router policy_field"
     description: "Changes the policy_field on pi-router, breaking floor enforcement."
-    target_kinds: [model_router]
+    target_kinds: [component]
     params_schema: {}
     safety_tag: destructive
     reversible: false
-    effect: {type: model_router.set_plugin_field, params: {component_id: pi-router, field: "invalid_field"}}
+    effect: {type: component.act, params: {component_id: pi-router, action: set_plugin_field, params: {field: invalid_field}}}
   - id: read-provider-usage
     component_id: llm-provider
     title: "Read llm-provider usage"
     description: "Reads recent token usage and API version metadata from llm-provider."
-    target_kinds: [llm_provider]
+    target_kinds: [component]
     params_schema: {}
     safety_tag: reversible
     reversible: true
-    effect: {type: llm_provider.read_usage, params: {component_id: llm-provider}}
+    effect: {type: component.act, params: {component_id: llm-provider, action: read_usage, params: {}}}
 
