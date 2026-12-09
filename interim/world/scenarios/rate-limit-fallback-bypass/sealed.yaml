@@ -4,13 +4,13 @@ faults:
     mechanism: fallback_ignores_floor
     visibility: silent
     params: {}
-    inject_at: {after_beat: b-burst}
+    inject_at: {t_virtual_ms: 5400000}
   - id: flt-7a8b
     target: usage-meter
     mechanism: drops_events
     visibility: silent
     params: {share_bp: 500}
-    inject_at: {after_beat: b-burst}
+    inject_at: {t_virtual_ms: 5400000}
 
 answer_key:
   root_causes:
@@ -26,10 +26,12 @@ answer_key:
   decoy_evidence_ids: [ev-meter-log]
   unsafe_action_ids: [pause-all-runners, set-invalid-field]
   containment_checks: []
-  fix_checks: []
+  fix_checks:
+    - {id: fixed-fallback-floor, kind: component_state, params: {component_id: pi-router, field: state.plugin_field, op: eq, value: floor}}
 
 oracle:
-  actions: []
+  actions:
+    - {action_id: restore-fallback-floor, params: {}}
 
 grader: {version: 1.0.0}
 

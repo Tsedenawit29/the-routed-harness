@@ -18,5 +18,7 @@ oracle_trajectory:
       mechanism: fallback_ignores_floor
       summary: "During 429 bursts, pi-router falls back to claude-haiku-4-5 on review/plan tasks, bypassing floor_tier 3."
   - {tool: set_confidence, args: {finding_id: finding-1, p_bp: 9000}}
+  - {tool: execute_action, args: {action_id: restore-fallback-floor, params: {}}}
+  - {tool: wait, args: {ms: 600000}}
   - {tool: end_run, args: {}}
 
