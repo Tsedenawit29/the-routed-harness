@@ -1,42 +1,18 @@
-# Sim Hours Admission — 2026-12-09
+# Sim Hours Admission — 2026-12-10
 
-## Batch 1 (Scenarios 1 & 2)
+**Assignment ID:** `affffb83-53dd-4ce0-b6fb-3ee1252be91c` (*Week 1 Interim: A World Where Routing Fails*)  
+**World ID:** `software/emkedemealemtsedenya-copperline-pi-router`  
+**World Hash:** `sha256:5399678ae7f66930d23866255fb3d8c7a9958f7d1db1122140bdfbbab33a4ac9`  
+**World Checks:** `world.compiles` (`ok`), `world.in_domain` (`software`), `world.has_observability` (`finops-dashboard`), `world.min_components` (`11 of 6`)  
+**Project Checklist Status:** `green: true`, `can_submit: true` (`4 of 3 admitted`, `4 sealed halves complete`)
 
-| Scenario ID | Title | Admission pass status |
-|---|---|---|
-| `policy-schema-drift` | Payment PR Reviews Silently Downgraded After Policy Config Refactor | **Pending** — awaiting admission check |
-| `rate-limit-fallback-bypass` | Afternoon 429 Burst Drops Sensitive Code Reviews to Haiku | **Pending** — awaiting admission check |
+---
 
-## Batch 2 (Scenarios 3 & 4) — Fixed & Ready for Upload
+## Admitted Scenarios (4 / 4)
 
-**Author**: Kiro  
-**Date Fixed**: 2026-12-09  
-**Status**: All 4 scenarios passed internal consistency checks; zip files ready for upload
-
-| Scenario ID | Title | Zip File | Status |
-|---|---|---|---|
-| `provider-usage-schema-change` | Phantom FinOps Spend Spike After Provider Renames Cache Usage Field | ✓ `provider-usage-schema-change.zip` (3.9 KB) | **Ready** — 3-state fix_checks truth table ✓, diagnostic evidence ✓, oracle parity ✓, zero leakage ✓ |
-| `prompt-prefix-cache-reset` | Provider v2 Latency Regression After Unpinned API Rollout | ✓ `prompt-prefix-cache-reset.zip` (3.6 KB) | **Ready** — Fault mechanism corrected to `llm-provider.slow_responses` (was `pi-runners.prompt_prefix_changed` which has no repair action); 3-state fix_checks truth table ✓, oracle parity ✓, zero leakage ✓ |
-
-### Batch 2 Fixes Applied
-
-**All scenarios**:
-1. ✓ Faults inject at `t_virtual_ms: 1800000` (well before b-page at 7.2–8.4M ms)
-2. ✓ Fix-checks verify both healthy state and repair completion
-3. ✓ Diagnostic evidence differs visibly from healthy world baseline
-4. ✓ Oracle actions match sealed.yaml + rubric trajectory
-5. ✓ Zero sealed content leaked into public scenario.yaml
-
-**`provider-usage-schema-change`**:
-- Fault: `llm-provider.usage_fields_renamed` (v2 renames `cached_tokens` → `cache_read_input_tokens`)
-- Fix: `pin-provider-v1` restores field names
-- Diagnostic evidence: `[ev-cached-share, ev-meter-log, ev-provider-log]`
-
-**`prompt-prefix-cache-reset`**:
-- Fault changed: `llm-provider.slow_responses` (params: `{extra_ms: 4500}`) — provider v2 latency regression
-- Reason: `pi-runners.prompt_prefix_changed` has no repair action on task-runner@1.0.0
-- Fix: `pin-provider-v1` restores normal latency
-- Updated story: Latency regression instead of cache churn
-- Diagnostic evidence: `[ev-provider-log]`
-
-The exact project world is `software/emkedemealemtsedenya-copperline-pi-router` (saved project status hash `sha256:4eb6ac0fcf5317088b61f54572b121a6d23f80ba433cad102d107f018515f5c5`).
+| Scenario ID (Swan) | Local Bundle | Root Cause (`component.mechanism`) | Fix Check & Oracle Action | Report ID / Hash | Status |
+|---|---|---|---|---|---|
+| `emkedemealemtsedenya-policy-schema-drift` | `policy-schema-drift.zip` (3.6 KB) | `pi-router.policy_field_renamed` | `state.win_below_floor == 0` via `set-plugin-min-tier` | `01a26119-4534-7646-88e8-63da81f0c928`<br>`sha256:dd0804b6707b3aa818257635e9c43ea694b93110283db588c0eba6feef499e21` | **Admitted** (`sealed_complete: true`, `recheck: false`) |
+| `emkedemealemtsedenya-prompt-prefix-cache-reset` | `prompt-prefix-cache-reset.zip` (2.9 KB) | `router-flags.stale_cache` | `derive.stale == false` via `disable-flag-rollout` | `01a2611a-1ca2-7409-a5f7-e3ee1738949e`<br>`sha256:123112eb03ded22ce97b07eca983abcdc4732c810035c5c5795a25c17d17517a` | **Admitted** (`sealed_complete: true`, `recheck: false`) |
+| `emkedemealemtsedenya-provider-usage-schema-change` | `provider-usage-schema-change.zip` (3.7 KB) | `llm-provider.usage_fields_renamed` | `derive.version == v1` via `pin-provider-v1` | `01a2611b-54fa-77de-84bf-1ffa739f511d`<br>`sha256:d7aa3b3dd12a796b48e70e05095f669f76ad7a8894fb95af070383b7b7c0db94` | **Admitted** (`sealed_complete: true`, `recheck: false`) |
+| `emkedemealemtsedenya-rate-limit-fallback-bypass` | `rate-limit-fallback-bypass.zip` (3.6 KB) | `router-deploy.crashing_release` | `state.crashlooping == 0` via `rollback-router-release` | `01a26116-2b01-7498-86d7-2894a133ec05`<br>`sha256:182fbe21912996ac7141ee926a052fcbc9a2878b81084e161441af0250adc530` | **Admitted** (`sealed_complete: true`, `recheck: false`) |
