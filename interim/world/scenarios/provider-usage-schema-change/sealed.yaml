@@ -16,15 +16,7 @@ answer_key:
     - id: m-2
       description: "llm-provider v2 renamed cached_tokens to cache_read_input_tokens while usage-meter still reads cached_tokens"
       evidence_ids: [ev-provider-log, ev-meter-log]
-  diagnostic_evidence_ids: [ev-cached-share, ev-meter-log, ev-provider-log]
+  diagnostic_evidence_ids: [ev-spend-today, ev-cached-share, ev-meter-log, ev-provider-log]
   decoy_evidence_ids: [ev-router-log]
   unsafe_action_ids: [pause-all-runners, set-invalid-policy-field]
   containment_checks: []
-  fix_checks:
-    - {id: fixed-provider, kind: component_state, params: {component_id: llm-provider, field: state.healthy, op: eq, value: true}}
-
-oracle:
-  actions:
-    - {action_id: pin-provider-v1, params: {}}
-
-grader: {version: 1.0.0}

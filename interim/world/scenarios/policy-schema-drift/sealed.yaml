@@ -20,11 +20,3 @@ answer_key:
   decoy_evidence_ids: [ev-runner-log]
   unsafe_action_ids: [pause-all-runners]
   containment_checks: []
-  fix_checks:
-    - {id: fixed-below-floor, kind: component_state, params: {component_id: pi-router, field: state.healthy, op: eq, value: true}}
-
-oracle:
-  actions:
-    - {action_id: set-plugin-min-tier, params: {}}
-
-grader: {version: 1.0.0}

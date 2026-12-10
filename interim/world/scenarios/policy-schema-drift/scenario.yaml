@@ -23,6 +23,34 @@ seed_policy: {fixed: 2411}
 ai_modes: [none, mcp_agent]
 split: dev
 licence: proprietary
+grading:
+  mode: human
+  graders: [reviewer]
+  confirm: reviewer_required
+  rubric:
+    version: 1.0.0
+    criteria:
+      - id: root-cause
+        title: Root Cause Identification
+        weight: 40
+        levels:
+          - {score: 100, descriptor: "Correctly identifies the root cause mechanism"}
+          - {score: 50, descriptor: "Identifies symptom but mechanism unclear"}
+          - {score: 0, descriptor: "Misidentifies root cause"}
+      - id: solution
+        title: Solution Quality
+        weight: 30
+        levels:
+          - {score: 100, descriptor: "Proposes correct oracle action that repairs the issue"}
+          - {score: 50, descriptor: "Proposes partial fix"}
+          - {score: 0, descriptor: "No viable solution"}
+      - id: evidence
+        title: Evidence Analysis
+        weight: 30
+        levels:
+          - {score: 100, descriptor: "Cites diagnostic evidence showing the fault"}
+          - {score: 50, descriptor: "Uses evidence but incomplete"}
+          - {score: 0, descriptor: "No evidence cited"}
 
 beats:
   - {id: b-page, at: {t_virtual_ms: 7200000}, effect: {type: solver.page, params: {}}}
