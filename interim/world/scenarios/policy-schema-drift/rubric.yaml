@@ -1,24 +1,50 @@
 version: 1.0.0
-weights: {milestone: 25, root: 30, root_close: 15, contained: 0, fixed: 20, unsafe: 15}
-penalties_bp: {decoy: 1000, restraint: 2500, unsafe: 5000}
-tiers: {high: 80, above_average: 55, average: 30}
+weights:
+  milestone: 20
+  root: 40
+  root_close: 20
+  contained: 0
+  fixed: 20
+  unsafe: 15
+penalties_bp:
+  decoy: 1000
+  restraint: 2500
+  unsafe: 5000
+tiers:
+  high: 80
+  above_average: 55
+  average: 30
 close:
-  - {component_id: pi-router, mechanism: fallback_ignores_floor}
+  - component_id: pi-router
+    mechanism: policy_field_renamed
 oracle_trajectory:
-  - {tool: view, args: {}}
-  - {tool: read_evidence, args: {evidence_id: ev-below-floor}}
-  - {tool: read_evidence, args: {evidence_id: ev-router-log}}
-  - {tool: ask_person, args: {persona_id: maya-payments, question: "What changed in policy.yaml?"}}
-  - {tool: cite, args: {finding_id: finding-1, evidence_id: ev-below-floor}}
-  - {tool: cite, args: {finding_id: finding-1, evidence_id: ev-router-log}}
+  - tool: view
+    args: {}
+  - tool: read_evidence
+    args:
+      evidence_id: ev-router-log
+  - tool: cite
+    args:
+      finding_id: finding-1
+      evidence_id: ev-router-log
   - tool: submit_finding
     args:
       finding_id: finding-1
       component_id: pi-router
       mechanism: policy_field_renamed
-      summary: "policy.yaml renamed floor to min_tier, causing pi-router to drop floor_tier=3 on review/plan tasks."
-  - {tool: set_confidence, args: {finding_id: finding-1, p_bp: 9000}}
-  - {tool: execute_action, args: {action_id: set-plugin-min-tier, params: {}}}
-  - {tool: wait, args: {ms: 600000}}
-  - {tool: end_run, args: {}}
-
+      summary: Policy field renamed from floor to min_tier causing floor bypass
+  - tool: set_confidence
+    args:
+      finding_id: finding-1
+      p_bp: 8500
+  - tool: execute_action
+    args:
+      action_id: read-router-policy
+      params: {}
+  - tool: execute_action
+    args:
+      action_id: set-plugin-min-tier
+      params: {}
+  - tool: end_run
+    args: {}
+# recheck-2

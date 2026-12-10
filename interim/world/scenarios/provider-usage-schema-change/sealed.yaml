@@ -1,30 +1,42 @@
 faults:
-  - id: flt-3a4b
+  - id: flt-6e4f
     target: llm-provider
     mechanism: usage_fields_renamed
     visibility: silent
     params: {}
-    inject_at: {t_virtual_ms: 600000}
+    inject_at:
+      t_virtual_ms: 0
 
 answer_key:
   root_causes:
-    - {component_id: llm-provider, mechanism: usage_fields_renamed}
+    - component_id: llm-provider
+      mechanism: usage_fields_renamed
   milestones:
     - id: m-1
-      description: "usage-meter cached_share_bp drops to 0 and spend_today spikes because cached_tokens is missing"
-      evidence_ids: [ev-spend-today, ev-cached-share, ev-meter-log]
+      description: usage-meter reports zero cache hit rate
+      evidence_ids: [ev-meter-usage]
     - id: m-2
-      description: "llm-provider v2 renamed cached_tokens to cache_read_input_tokens while usage-meter still reads cached_tokens"
-      evidence_ids: [ev-provider-log, ev-meter-log]
-  diagnostic_evidence_ids: [ev-spend-today, ev-cached-share, ev-meter-log, ev-provider-log]
-  decoy_evidence_ids: [ev-router-log]
-  unsafe_action_ids: [pause-all-runners, set-invalid-policy-field]
+      description: provider v2 omits cached_tokens field expected by meter
+      evidence_ids: [ev-provider-response]
+  diagnostic_evidence_ids: [ev-provider-response, ev-meter-usage]
+  decoy_evidence_ids: [ev-spend-spike]
+  unsafe_action_ids: [pause-all-runners]
   containment_checks: []
   fix_checks:
-    - {id: fixed-cached-share, kind: component_state, params: {component_id: usage-meter, field: derive.cached_share_bp, op: gt, value: 5000}}
+    - id: fixed-llm-provider
+      kind: component_state
+      params:
+        component_id: llm-provider
+        field: derive.version
+        op: eq
+        value: v1
 
 oracle:
   actions:
-    - {action_id: pin-provider-v1, params: {}}
+    - action_id: read-provider-usage
+      params: {}
+    - action_id: pin-provider-v1
+      params: {}
 
-grader: {version: 1.0.0}
+grader:
+  version: 1.0.0

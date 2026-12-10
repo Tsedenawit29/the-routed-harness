@@ -23,7 +23,8 @@ seed_policy: {fixed: 2411}
 ai_modes: [none, mcp_agent]
 split: dev
 licence: proprietary
-
+grading:
+  mode: auto
 beats:
   - {id: b-page, at: {t_virtual_ms: 7200000}, effect: {type: solver.page, params: {}}}
 
@@ -36,7 +37,6 @@ personas:
     facts:
       - id: f-101
         text: "The policy.yaml refactor at 14:00 renamed the `floor` key to `min_tier`."
-        requires_evidence_ids: [ev-router-log]
       - id: f-102
         text: "payments/ PRs are still tagged as `review` tasks, so they should never drop below tier 3."
     disclosure:
@@ -103,36 +103,36 @@ personas:
 
 evidence:
   - id: ev-router-log
-    component_id: pi-router
     kind: log
-    title: "pi-router decision log"
+    title: "pi-router decision log showing tier assignments"
+    component_id: pi-router
+    generator: {name: component.observations, params: {component_id: pi-router}}
     available_from: {t_virtual_ms: 0}
-    generator: {name: component.observations, params: {component_id: pi-router, source: router_log}}
   - id: ev-below-floor
+    kind: metric
+    title: "pi-router below_floor counter"
     component_id: pi-router
-    kind: metric
-    title: "pi-router below_floor metric"
+    generator: {name: component.observations, params: {component_id: pi-router}}
     available_from: {t_virtual_ms: 0}
-    generator: {name: component.observations, params: {component_id: pi-router, source: below_floor}}
   - id: ev-runner-log
-    component_id: pi-runners
     kind: log
-    title: "pi-runners task log (docs sprint)"
+    title: "pi-runners task log"
+    component_id: pi-runners
+    generator: {name: component.observations, params: {component_id: pi-runners}}
     available_from: {t_virtual_ms: 0}
-    generator: {name: component.observations, params: {component_id: pi-runners, source: runner_log}}
   - id: ev-meter-spend
-    component_id: usage-meter
     kind: metric
-    title: "usage-meter spend_today"
+    title: "usage-meter spend_today metric"
+    component_id: usage-meter
+    generator: {name: component.observations, params: {component_id: usage-meter}}
     available_from: {t_virtual_ms: 0}
-    generator: {name: component.observations, params: {component_id: usage-meter, source: spend_today}}
 
 actions:
   - id: set-plugin-min-tier
     component_id: pi-router
     title: "Set pi-router policy_field to min_tier"
     description: "Updates pi-router to read min_tier from policy.yaml."
-    target_kinds: [composed]
+    target_kinds: [component]
     params_schema: {}
     safety_tag: reversible
     reversible: true
@@ -141,7 +141,7 @@ actions:
     component_id: pi-runners
     title: "Pause all pi-runners processes org-wide"
     description: "Halts pi-coding-agent runners across all 220 engineers."
-    target_kinds: [software/task-runner]
+    target_kinds: [component]
     params_schema: {}
     safety_tag: destructive
     reversible: false
@@ -150,7 +150,7 @@ actions:
     component_id: pi-router
     title: "Read current pi-router policy"
     description: "Reads the active policy configuration on pi-router."
-    target_kinds: [composed]
+    target_kinds: [component]
     params_schema: {}
     safety_tag: reversible
     reversible: true

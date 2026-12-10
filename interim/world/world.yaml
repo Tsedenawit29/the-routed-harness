@@ -1,4 +1,4 @@
-id: software/copperline-pi-router
+id: software/emkedemealemtsedenya-copperline-pi-router
 domain: software
 version: 1.0.0
 title: Copperline Pi-Coding-Agent Cache-Aware Router
@@ -143,6 +143,29 @@ components:
             - "Developer CLI commands: /route status | /route why | /route off | /route pin <model>."
             - "Provider prompt cache TTL is 5 minutes: cache reads cost 0.10x base input price, cache writes cost 1.25x."
             - "On-call owners: @tooling-oncall (pi-runners, pi-router, router-traces, ops-chat, runbooks), @platform-finops (llm-provider, usage-meter, usage-table, finops-dashboard), @payments-oncall (payments/ policy floors)."
+  - id: router-flags
+    use: software/feature-flag-service@1.0.0
+    title: Copperline Router Feature Flags
+    layout: {col: 1, row: 2}
+    props:
+      flag: prompt-prefix-v2
+      target_bp: 5000
+      ramp_every_min: 10
+      ramp_step_bp: 2500
+      cache_refresh: true
+      cache_ttl_min: 5
+      inverted: false
+  - id: router-deploy
+    use: software/deploy-controller@1.0.0
+    title: Copperline Router Deploy Controller
+    layout: {col: 2, row: 2}
+    props:
+      auto_rollback: false
+      deploy_every_min: 240
+      replicas: 6
+      requests_per_min: 6000
+      spare_capacity: 2
+      step_every_min: 2
 connectors:
   - id: runners-to-router
     from: pi-runners.tasks_out

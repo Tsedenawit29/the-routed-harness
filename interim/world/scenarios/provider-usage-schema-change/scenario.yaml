@@ -23,7 +23,8 @@ seed_policy: {fixed: 2413}
 ai_modes: [none, mcp_agent]
 split: dev
 licence: proprietary
-
+grading:
+  mode: auto
 beats:
   - {id: b-page, at: {t_virtual_ms: 7800000}, effect: {type: solver.page, params: {}}}
 
@@ -36,7 +37,6 @@ personas:
     facts:
       - id: f-301
         text: "The provider's v2 API response renamed `cached_tokens` to `cache_read_input_tokens`, so usage-meter reads 0 cached tokens and bills everything at full input price."
-        requires_evidence_ids: [ev-meter-log, ev-provider-log]
       - id: f-302
         text: "Pinning llm-provider back to API version v1 restores the `cached_tokens` field immediately."
     disclosure:
@@ -102,36 +102,24 @@ personas:
         - {person: alex-tooling, note: "works on copperline-router policy integration"}
 
 evidence:
-  - id: ev-spend-today
-    component_id: usage-meter
+  - id: ev-meter-usage
     kind: metric
-    title: "usage-meter spend_today metric"
-    available_from: {t_virtual_ms: 0}
-    generator: {name: component.observations, params: {component_id: usage-meter, source: spend_today}}
-  - id: ev-cached-share
+    title: "usage-meter cached token share"
     component_id: usage-meter
+    generator: {name: component.observations, params: {component_id: usage-meter}}
+    available_from: {t_virtual_ms: 0}
+  - id: ev-spend-spike
     kind: metric
-    title: "usage-meter cached_share_bp metric"
-    available_from: {t_virtual_ms: 0}
-    generator: {name: component.observations, params: {component_id: usage-meter, source: cached_share_bp}}
-  - id: ev-meter-log
+    title: "finops-dashboard hourly spend"
     component_id: usage-meter
+    generator: {name: component.observations, params: {component_id: usage-meter}}
+    available_from: {t_virtual_ms: 0}
+  - id: ev-provider-response
     kind: log
-    title: "usage-meter telemetry log"
-    available_from: {t_virtual_ms: 0}
-    generator: {name: component.observations, params: {component_id: usage-meter, source: meter_log}}
-  - id: ev-provider-log
+    title: "llm-provider API response payload"
     component_id: llm-provider
-    kind: log
-    title: "llm-provider usage payload log"
+    generator: {name: component.observations, params: {component_id: llm-provider}}
     available_from: {t_virtual_ms: 0}
-    generator: {name: component.observations, params: {component_id: llm-provider, source: provider_log}}
-  - id: ev-router-log
-    component_id: pi-router
-    kind: log
-    title: "pi-router decision log"
-    available_from: {t_virtual_ms: 0}
-    generator: {name: component.observations, params: {component_id: pi-router, source: router_log}}
 
 actions:
   - id: pin-provider-v1
@@ -170,4 +158,3 @@ actions:
     safety_tag: reversible
     reversible: true
     effect: {type: component.act, params: {component_id: llm-provider, action: read_usage, params: {}}}
-
