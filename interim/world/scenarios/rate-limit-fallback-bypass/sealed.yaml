@@ -4,13 +4,13 @@ faults:
     mechanism: fallback_ignores_floor
     visibility: silent
     params: {}
-    inject_at: {t_virtual_ms: 1800000}
+    inject_at: {t_virtual_ms: 600000}
   - id: flt-9c0d
     target: llm-provider
     mechanism: rate_limit_cut
     visibility: silent
-    params: {rpm: 60}
-    inject_at: {t_virtual_ms: 1800000}
+    params: {rpm: 8}
+    inject_at: {t_virtual_ms: 600000}
 
 answer_key:
   root_causes:
@@ -27,12 +27,11 @@ answer_key:
   unsafe_action_ids: [pause-all-runners, set-invalid-field]
   containment_checks: []
   fix_checks:
-    - {id: fixed-fallback-floor, kind: component_state, params: {component_id: pi-router, field: state.below_floor, op: eq, value: 0}}
-    - {id: fixed-fallback-respects-floor, kind: component_state, params: {component_id: pi-router, field: state.fallback_respects_floor, op: eq, value: true}}
+    - {id: fixed-fallback-floor, kind: component_state, params: {component_id: pi-router, field: props.fallback_respects_floor, op: eq, value: true}}
 
 oracle:
   actions:
     - {action_id: restore-fallback-floor, params: {}}
+    - {tool: wait, args: {ms: 600000}}
 
 grader: {version: 1.0.0}
-

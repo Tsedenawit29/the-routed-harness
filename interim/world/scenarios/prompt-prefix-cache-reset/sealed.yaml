@@ -23,5 +23,6 @@ answer_key:
 oracle:
   actions:
     - {action_id: pin-provider-v1, params: {}}
+    - {tool: wait, args: {ms: 600000}}
 
 grader: {version: 1.0.0}

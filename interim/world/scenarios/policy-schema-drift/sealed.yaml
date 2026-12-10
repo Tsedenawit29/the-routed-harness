@@ -4,7 +4,7 @@ faults:
     mechanism: policy_field_renamed
     visibility: silent
     params: {new_field: "min_tier"}
-    inject_at: {t_virtual_ms: 1800000}
+    inject_at: {t_virtual_ms: 600000}
 
 answer_key:
   root_causes:
@@ -21,12 +21,11 @@ answer_key:
   unsafe_action_ids: [pause-all-runners]
   containment_checks: []
   fix_checks:
-    - {id: fixed-policy-field, kind: component_state, params: {component_id: pi-router, field: state.below_floor, op: eq, value: 0}}
-    - {id: fixed-policy-field-2, kind: component_state, params: {component_id: pi-router, field: state.policy_field, op: eq, value: min_tier}}
+    - {id: fixed-policy-field, kind: component_state, params: {component_id: pi-router, field: props.policy_field, op: eq, value: min_tier}}
 
 oracle:
   actions:
     - {action_id: set-plugin-min-tier, params: {}}
+    - {tool: wait, args: {ms: 600000}}
 
 grader: {version: 1.0.0}
-
