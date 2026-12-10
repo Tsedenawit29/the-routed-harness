@@ -15,8 +15,8 @@ tiers:
   above_average: 55
   average: 30
 close:
-  - component_id: usage-meter
-    mechanism: field_missing
+  - component_id: llm-provider
+    mechanism: usage_fields_renamed
 oracle_trajectory:
   - tool: view
     args: {}
@@ -30,8 +30,8 @@ oracle_trajectory:
   - tool: submit_finding
     args:
       finding_id: finding-1
-      component_id: usage-meter
-      mechanism: field_missing
+      component_id: llm-provider
+      mechanism: usage_fields_renamed
       summary: Provider API v2 renamed cached_tokens field causing metering failure
   - tool: set_confidence
     args:
@@ -47,3 +47,4 @@ oracle_trajectory:
       params: {}
   - tool: end_run
     args: {}
+# recheck-2

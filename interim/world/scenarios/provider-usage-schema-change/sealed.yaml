@@ -1,26 +1,35 @@
 faults:
-  - id: flt-6r4p
-    target: usage-meter
-    mechanism: field_missing
+  - id: flt-6e4f
+    target: llm-provider
+    mechanism: usage_fields_renamed
     visibility: silent
-    params:
-      missing_field: cached_tokens
+    params: {}
     inject_at:
       t_virtual_ms: 0
 
 answer_key:
   root_causes:
-    - component_id: usage-meter
-      mechanism: field_missing
+    - component_id: llm-provider
+      mechanism: usage_fields_renamed
   milestones:
     - id: m-1
       description: usage-meter reports zero cache hit rate
       evidence_ids: [ev-meter-usage]
-  diagnostic_evidence_ids: [ev-meter-usage]
+    - id: m-2
+      description: provider v2 omits cached_tokens field expected by meter
+      evidence_ids: [ev-provider-response]
+  diagnostic_evidence_ids: [ev-provider-response, ev-meter-usage]
   decoy_evidence_ids: [ev-spend-spike]
   unsafe_action_ids: [pause-all-runners]
   containment_checks: []
-  fix_checks: []
+  fix_checks:
+    - id: fixed-llm-provider
+      kind: component_state
+      params:
+        component_id: llm-provider
+        field: derive.version
+        op: eq
+        value: v1
 
 oracle:
   actions:
