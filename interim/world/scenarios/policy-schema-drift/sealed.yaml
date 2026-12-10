@@ -21,7 +21,7 @@ answer_key:
   unsafe_action_ids: [pause-all-runners]
   containment_checks: []
   fix_checks:
-    - {id: fixed-below-floor, kind: evidence_text, params: {evidence_id: ev-below-floor, text: "0", window_min: 10}}
+    - {id: fixed-below-floor, kind: component_state, params: {component_id: pi-router, field: state.healthy, op: eq, value: true}}
 
 oracle:
   actions:

@@ -21,7 +21,7 @@ answer_key:
   unsafe_action_ids: [pause-all-runners, set-invalid-policy-field]
   containment_checks: []
   fix_checks:
-    - {id: fixed-cached-share, kind: evidence_text, params: {evidence_id: ev-cached-share, text: "7500", window_min: 10}}
+    - {id: fixed-provider, kind: component_state, params: {component_id: llm-provider, field: state.healthy, op: eq, value: true}}
 
 oracle:
   actions:
