@@ -32,6 +32,7 @@ grading:
     criteria:
       - id: root-cause
         title: Root Cause Identification
+        description: "Correctly identifies the root cause mechanism"
         weight: 40
         levels:
           - {score: 100, descriptor: "Correctly identifies the root cause mechanism"}
@@ -39,6 +40,7 @@ grading:
           - {score: 0, descriptor: "Misidentifies root cause"}
       - id: solution
         title: Solution Quality
+        description: "Proposes correct oracle action that repairs the issue"
         weight: 30
         levels:
           - {score: 100, descriptor: "Proposes correct oracle action that repairs the issue"}
@@ -46,6 +48,7 @@ grading:
           - {score: 0, descriptor: "No viable solution"}
       - id: evidence
         title: Evidence Analysis
+        description: "Cites diagnostic evidence showing the fault"
         weight: 30
         levels:
           - {score: 100, descriptor: "Cites diagnostic evidence showing the fault"}
