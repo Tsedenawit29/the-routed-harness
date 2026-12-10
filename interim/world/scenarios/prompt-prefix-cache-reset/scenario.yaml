@@ -45,7 +45,7 @@ personas:
       responsibilities:
         - "Operates pi-runners and pi-router."
       saw:
-        - {at: "15:05", what: "LLM response times tripled."}
+        - {at: "15:05", what: "LLM response times tripled after the docs sprint started at 14:30, and prompt cache hit rate dropped from 75% to 0%."}
       knows:
         - "Cache hit rate dropped."
       normal:
@@ -64,6 +64,12 @@ evidence:
     title: "usage-meter cache hit rate"
     component_id: usage-meter
     generator: {name: component.observations, params: {component_id: usage-meter}}
+    available_from: {t_virtual_ms: 0}
+  - id: ev-flag-log
+    kind: log
+    title: "router-flags rollout and cache refresh log"
+    component_id: router-flags
+    generator: {name: component.observations, params: {component_id: router-flags}}
     available_from: {t_virtual_ms: 0}
   - id: ev-runner-prefix
     kind: log
@@ -100,3 +106,12 @@ actions:
     safety_tag: reversible
     reversible: true
     effect: {type: component.act, params: {component_id: pi-router, action: read_policy, params: {}}}
+  - id: disable-flag-rollout
+    component_id: router-flags
+    title: "Kill prompt-prefix-v2 feature flag"
+    description: "Disables the prompt-prefix-v2 rollout and clears stale cached flag state."
+    target_kinds: [component]
+    params_schema: {}
+    safety_tag: reversible
+    reversible: true
+    effect: {type: component.act, params: {component_id: router-flags, action: kill_switch, params: {}}}

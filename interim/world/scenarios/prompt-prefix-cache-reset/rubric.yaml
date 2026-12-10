@@ -15,35 +15,36 @@ tiers:
   above_average: 55
   average: 30
 close:
-  - component_id: llm-provider
-    mechanism: slow_responses
+  - component_id: router-flags
+    mechanism: stale_cache
 oracle_trajectory:
   - tool: view
     args: {}
   - tool: read_evidence
     args:
-      evidence_id: ev-cache-hit-rate
+      evidence_id: ev-flag-log
   - tool: cite
     args:
       finding_id: finding-1
-      evidence_id: ev-cache-hit-rate
+      evidence_id: ev-flag-log
   - tool: submit_finding
     args:
       finding_id: finding-1
-      component_id: llm-provider
-      mechanism: slow_responses
-      summary: LLM provider slow responses due to cache misses
+      component_id: router-flags
+      mechanism: stale_cache
+      summary: Feature flag service cache refresh disabled causing stale rollout state
   - tool: set_confidence
     args:
       finding_id: finding-1
       p_bp: 8500
   - tool: execute_action
     args:
-      action_id: read-runner-status
+      action_id: read-router-policy
       params: {}
   - tool: execute_action
     args:
-      action_id: reset-cache
+      action_id: disable-flag-rollout
       params: {}
   - tool: end_run
     args: {}
+# recheck-2
