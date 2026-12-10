@@ -1,5 +1,5 @@
 faults:
-  - id: flt-9x2k
+  - id: flt-9a2b
     target: pi-router
     mechanism: policy_field_renamed
     visibility: silent
@@ -16,11 +16,21 @@ answer_key:
     - id: m-1
       description: payments and auth tasks run below floor tier
       evidence_ids: [ev-router-log]
+    - id: m-2
+      description: router policy_field mismatch ignores floor rules
+      evidence_ids: [ev-router-log]
   diagnostic_evidence_ids: [ev-router-log]
   decoy_evidence_ids: [ev-below-floor]
   unsafe_action_ids: [pause-all-runners]
   containment_checks: []
-  fix_checks: []
+  fix_checks:
+    - id: fixed-pi-router
+      kind: component_state
+      params:
+        component_id: pi-router
+        field: state.win_below_floor
+        op: eq
+        value: 0
 
 oracle:
   actions:
