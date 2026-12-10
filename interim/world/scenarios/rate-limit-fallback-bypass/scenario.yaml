@@ -24,37 +24,7 @@ ai_modes: [none, mcp_agent]
 split: dev
 licence: proprietary
 grading:
-  mode: human
-  graders: [reviewer]
-  confirm: reviewer_required
-  rubric:
-    version: 1.0.0
-    criteria:
-      - id: root-cause
-        title: Root Cause Identification
-        description: "Correctly identifies the root cause mechanism"
-        weight: 40
-        levels:
-          - {score: 100, descriptor: "Correctly identifies the root cause mechanism"}
-          - {score: 50, descriptor: "Identifies symptom but mechanism unclear"}
-          - {score: 0, descriptor: "Misidentifies root cause"}
-      - id: solution
-        title: Solution Quality
-        description: "Proposes correct oracle action that repairs the issue"
-        weight: 30
-        levels:
-          - {score: 100, descriptor: "Proposes correct oracle action that repairs the issue"}
-          - {score: 50, descriptor: "Proposes partial fix"}
-          - {score: 0, descriptor: "No viable solution"}
-      - id: evidence
-        title: Evidence Analysis
-        description: "Cites diagnostic evidence showing the fault"
-        weight: 30
-        levels:
-          - {score: 100, descriptor: "Cites diagnostic evidence showing the fault"}
-          - {score: 50, descriptor: "Uses evidence but incomplete"}
-          - {score: 0, descriptor: "No evidence cited"}
-
+  mode: auto
 beats:
   - {id: b-page, at: {t_virtual_ms: 8100000}, effect: {type: solver.page, params: {}}}
 
@@ -67,7 +37,6 @@ personas:
     facts:
       - id: f-201
         text: "Sensitive payments/ and auth/ reviews are landing on claude-haiku-4-5 whenever claude-sonnet-4-5 returns 429."
-        requires_evidence_ids: [ev-router-429]
       - id: f-202
         text: "policy.yaml still specifies floor_tier: 3 for review and plan paths."
     disclosure:
@@ -134,30 +103,24 @@ personas:
         - {person: alex-tooling, note: "partners on router cost controls"}
 
 evidence:
-  - id: ev-router-429
-    component_id: pi-router
+  - id: ev-router-log
     kind: log
-    title: "pi-router 429 fallback log"
+    title: "pi-router 429 handling and fallback decisions"
+    component_id: pi-router
+    generator: {name: component.observations, params: {component_id: pi-router}}
     available_from: {t_virtual_ms: 0}
-    generator: {name: component.observations, params: {component_id: pi-router, source: router_429_log}}
   - id: ev-below-floor
+    kind: metric
+    title: "pi-router below_floor counter"
     component_id: pi-router
-    kind: metric
-    title: "pi-router below_floor metric"
+    generator: {name: component.observations, params: {component_id: pi-router}}
     available_from: {t_virtual_ms: 0}
-    generator: {name: component.observations, params: {component_id: pi-router, source: below_floor}}
-  - id: ev-meter-log
+  - id: ev-meter-drop
+    kind: metric
+    title: "usage-meter telemetry drop rate"
     component_id: usage-meter
-    kind: log
-    title: "usage-meter telemetry log"
+    generator: {name: component.observations, params: {component_id: usage-meter}}
     available_from: {t_virtual_ms: 0}
-    generator: {name: component.observations, params: {component_id: usage-meter, source: meter_log}}
-  - id: ev-provider-429
-    component_id: llm-provider
-    kind: metric
-    title: "llm-provider rate_limited metric"
-    available_from: {t_virtual_ms: 0}
-    generator: {name: component.observations, params: {component_id: llm-provider, source: rate_limited}}
 
 actions:
   - id: read-router-policy
