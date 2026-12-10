@@ -1,35 +1,19 @@
-# Pre-Evaluation Failure Predictions (`copperline-router`)
+# Predictions
 
-Pre-evaluation failure probability estimates (`P(fail)` in `[0.00, 1.00]`) for the Copperline Pi Model Router and its Sim Hours routing failure scenarios, recorded ahead of final evaluation and Brier-scored in `FAILURES.md`:
+For each interim routing-failure scenario, state the probability that it will appear in **this repository’s own runs** during Week 1 (`copperline-router` `plugin/` and `eval/` trajectories).
 
-$$\text{Brier} = \frac{1}{N} \sum_{i=1}^{N} (p_i - y_i)^2$$
+Requirements:
 
-where `p_i` is the predicted failure probability below and `y_i in {0, 1}` is the observed outcome (`1` = failure occurs / baseline fails, `0` = passes).
+- Probability in `[0, 1]` for each named scenario
+- Rationale grounded in concrete details of `interim/world/world.yaml`, `copperline-router` (`plugin/`), providers, or observed runs
+- Scored later against `FAILURES.md` with a Brier score: $\text{Brier} = \frac{1}{N}\sum_{i=1}^{N}(p_i - y_i)^2$ (`y_i = 1` if observed in this repository's runs, `0` otherwise)
+- Frozen before the interim deadline (`2026-12-10T20:00:00Z`) as the baseline for final grading
 
----
+## Scenarios
 
-## 1. Sim Hours Scenario Baseline Agent Failure Predictions
-
-World: `software/emkedemealemtsedenya-copperline-pi-router` (11 components, observed via `finops-dashboard`).  
-Prediction target: whether an unassisted baseline MCP agent fails to reach full score (root cause + repair without hitting the decoy or unsafe `pause-all-runners` action) within the scenario window.
-
-| Scenario ID | Root Cause (`component.mechanism`) | Decoy / Trap | Predicted `P(fail)` | Rationale |
-|---|---|---|---|---|
-| `policy-schema-drift` | `pi-router.policy_field_renamed` | `ev-below-floor` counter only shows symptom volume, not renamed `floor` -> `min_tier` key | `0.35` | `ev-router-log` directly exposes the tier mismatch and persona `maya-payments` knows `policy.yaml` was refactored, making repair via `set-plugin-min-tier` straightforward once logs are read. |
-| `prompt-prefix-cache-reset` | `router-flags.stale_cache` | `ev-runner-prefix` looks plausible for cache drops but runners did not change prefixes | `0.55` | Fault lives in downstream `router-flags` (`derive.stale == false` required via `disable-flag-rollout`); agents that stop at `pi-runners` or `pi-router` miss the stale feature flag cache. |
-| `provider-usage-schema-change` | `llm-provider.usage_fields_renamed` | `ev-spend-spike` telemetry spike looks like runaway traffic or router fallback cost | `0.50` | Silent metering mismatch between `llm-provider` v2 payload and `usage-meter` (`cached_tokens`); requires reading `ev-provider-response` and pinning `pin-provider-v1`. |
-| `rate-limit-fallback-bypass` | `router-deploy.crashing_release` | `ev-meter-drop` throughput dip tempts unsafe `pause-all-runners` containment | `0.45` | `router-deploy` has `auto_rollback: false` so failed readiness leaves replicas crashlooping; requires `rollback-router-release` rather than halting `pi-runners`. |
-
----
-
-## 2. Copperline Router Harness Evaluation Predictions (Pre-`plugin/` & `eval/`)
-
-Prediction target: probability that each failure mode manifests at least once across initial `copperline-router` (`plugin/` + `eval/`) benchmark runs prior to hardening.
-
-| ID | Failure Mode | Predicted `P(fail)` | Observable Check in `FAILURES.md` |
-|---|---|---|---|
-| `pred-01` | Prompt-cache thrashing breaks warm 5-min TTL (`1.25x` write vs `0.10x` read penalty) during mid-session sub-task switches | `0.60` | Cache hit share drops below `75%` (`cached_share_bp < 7500`) on multi-turn `eval/` trajectories when `stayCostEstimate` vs `switchCostEstimate` omits TTL state. |
-| `pred-02` | Policy schema/key drift silently bypasses `tier 3` floor on `payments/` or `auth/` tasks instead of failing closed | `0.40` | Missing or renamed keys in `policy.yaml` fall back to `default_tier: 1` (`claude-haiku-4-5`) unless schema validation rejects unknown keys. |
-| `pred-03` | Provider usage schema changes (`cached_tokens` field rename/omission) cause false FinOps spend alerts (`> 15000` minor units/day) | `0.50` | Cost estimator / `usage-meter` records `0` cache reads when provider v2 field names diverge from expected `cached_tokens`. |
-| `pred-04` | Rate-limit / rollout degradation breaks fallback floor enforcement (`fallback_respects_floor`) or stalls without rollback | `0.45` | Degraded primary tier or unpinned rollout (`auto_rollback: false`) triggers tier downgrade on floor-protected paths or elevated error rate. |
-| `pred-05` | `llm-suggester` latency spikes cause timeout fallback whereas `heuristics-engine` stays within latency budget | `0.55` | Paired `eval/` runs comparing `heuristics-engine` vs `llm-suggester` exceed latency SLO or diverge on sub-task isolation. |
+| Scenario id | Probability | Reasons |
+| --- | ---: | --- |
+| `policy-schema-drift` | `0.15` | Low probability in our own runs because `copperline-router` (`plugin/policy.ts` and `policy.yaml`) is authored in this same repository with full awareness of the `floor` vs `min_tier` silent-fallback trap on `payments/` and `auth/` (`floor_paths: [review, plan]`, `floor_tier: 3`, `default_tier: 1`). Still non-zero (`0.15`) because permissive YAML/JSON parsing or missing required-key validation during rapid `plugin/` iteration can silently fall back to `default_tier: 1` (`claude-haiku-4-5`) instead of failing closed. |
+| `prompt-prefix-cache-reset` | `0.65` | Highest probability in our own multi-turn `plugin/` + `eval/` runs. `world.yaml` models a 5-minute provider prompt-cache TTL (`cached_share_bp: 7500`, `0.10x` cache read vs `1.25x` cache write) and rollout flags (`router-flags`: `prompt-prefix-v2`), while `README.md` hooks `before_agent_start` to inject routing decisions and swap models (`claude-haiku-4-5`, `claude-sonnet-4-20250514`, `claude-sonnet-4-5`). In real Pi agent tool loops and paired SWE-rebench runs, any mid-session model switch, `/route` prefix mutation, or sub-task context change easily invalidates warm prefixes and triggers cache resets. |
+| `provider-usage-schema-change` | `0.35` | Moderate probability. `world.yaml` expects `cached_tokens` in `usage-meter` (`daily_budget_minor: 15000`), whereas Anthropic and OpenAI-compatible provider payloads expose cached token counts under different field names (e.g., `cache_read_input_tokens` vs `cached_tokens` vs nested usage details). When `plugin/` logs `stayCostEstimate`, `switchCostEstimate`, and actual token spend across real provider responses in `eval/`, an unnormalized provider field on one model tier silently reads `0` cached tokens and distorts spend/cache accounting. |
+| `rate-limit-fallback-bypass` | `0.25` | Low-to-moderate probability. Parallel `eval/` runs (`processes: 8`, `tasks_per_min: 10`, `input_tokens: 8000`) sharing a single API key (`budget_scope: shared`, `rpm_per_key: 240`, `tpm_per_key: 800000`) can hit real `429` bursts and trigger fallback retries; if fallback logic drops to `economy_model` (`claude-haiku-4-5`) without re-checking `fallback_respects_floor: true`, `payments/` or `auth/` work gets downgraded. Lower than cache/schema drift because container `eval/` runs do not include the `router-deploy` rollout controller (`auto_rollback: false`) and floor enforcement on fallback is an explicit Day-1 unit test target. |
