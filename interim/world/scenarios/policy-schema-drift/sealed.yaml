@@ -21,11 +21,10 @@ answer_key:
   unsafe_action_ids: [pause-all-runners]
   containment_checks: []
   fix_checks:
-    - {id: fixed-policy-field, kind: component_state, params: {component_id: pi-router, field: props.policy_field, op: eq, value: min_tier}}
+    - {id: fixed-below-floor, kind: evidence_text, params: {evidence_id: ev-below-floor, text: "0", window_min: 10}}
 
 oracle:
   actions:
     - {action_id: set-plugin-min-tier, params: {}}
-    - {tool: wait, args: {ms: 600000}}
 
 grader: {version: 1.0.0}

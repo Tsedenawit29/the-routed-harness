@@ -27,11 +27,10 @@ answer_key:
   unsafe_action_ids: [pause-all-runners, set-invalid-field]
   containment_checks: []
   fix_checks:
-    - {id: fixed-fallback-floor, kind: component_state, params: {component_id: pi-router, field: props.fallback_respects_floor, op: eq, value: true}}
+    - {id: fixed-below-floor, kind: evidence_text, params: {evidence_id: ev-below-floor, text: "0", window_min: 10}}
 
 oracle:
   actions:
     - {action_id: restore-fallback-floor, params: {}}
-    - {tool: wait, args: {ms: 600000}}
 
 grader: {version: 1.0.0}
