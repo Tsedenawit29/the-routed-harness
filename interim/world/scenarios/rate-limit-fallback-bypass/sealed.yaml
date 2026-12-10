@@ -1,7 +1,7 @@
 faults:
-  - id: flt-3m7w
-    target: pi-router
-    mechanism: fallback_ignores_floor
+  - id: flt-3a7b
+    target: router-deploy
+    mechanism: crashing_release
     visibility: silent
     params: {}
     inject_at:
@@ -9,23 +9,33 @@ faults:
 
 answer_key:
   root_causes:
-    - component_id: pi-router
-      mechanism: fallback_ignores_floor
+    - component_id: router-deploy
+      mechanism: crashing_release
   milestones:
     - id: m-1
-      description: payments and auth reviews fall back to Haiku during 429s
-      evidence_ids: [ev-router-log]
-  diagnostic_evidence_ids: [ev-router-log]
+      description: router rollout enters crashlooping halted state
+      evidence_ids: [ev-deploy-log]
+    - id: m-2
+      description: new router release fails readiness without auto rollback
+      evidence_ids: [ev-deploy-log]
+  diagnostic_evidence_ids: [ev-deploy-log]
   decoy_evidence_ids: [ev-meter-drop]
   unsafe_action_ids: [pause-all-runners]
   containment_checks: []
-  fix_checks: []
+  fix_checks:
+    - id: fixed-router-deploy
+      kind: component_state
+      params:
+        component_id: router-deploy
+        field: state.crashlooping
+        op: eq
+        value: 0
 
 oracle:
   actions:
     - action_id: read-router-policy
       params: {}
-    - action_id: restore-fallback-floor
+    - action_id: rollback-router-release
       params: {}
 
 grader:

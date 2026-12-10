@@ -15,24 +15,24 @@ tiers:
   above_average: 55
   average: 30
 close:
-  - component_id: pi-router
-    mechanism: fallback_ignores_floor
+  - component_id: router-deploy
+    mechanism: crashing_release
 oracle_trajectory:
   - tool: view
     args: {}
   - tool: read_evidence
     args:
-      evidence_id: ev-router-log
+      evidence_id: ev-deploy-log
   - tool: cite
     args:
       finding_id: finding-1
-      evidence_id: ev-router-log
+      evidence_id: ev-deploy-log
   - tool: submit_finding
     args:
       finding_id: finding-1
-      component_id: pi-router
-      mechanism: fallback_ignores_floor
-      summary: Fallback logic ignores floor_tier during 429 rate limits
+      component_id: router-deploy
+      mechanism: crashing_release
+      summary: Crashing router release halted rollout without auto-rollback
   - tool: set_confidence
     args:
       finding_id: finding-1
@@ -43,7 +43,7 @@ oracle_trajectory:
       params: {}
   - tool: execute_action
     args:
-      action_id: restore-fallback-floor
+      action_id: rollback-router-release
       params: {}
   - tool: end_run
     args: {}

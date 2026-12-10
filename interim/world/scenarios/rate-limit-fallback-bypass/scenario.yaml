@@ -109,6 +109,12 @@ evidence:
     component_id: pi-router
     generator: {name: component.observations, params: {component_id: pi-router}}
     available_from: {t_virtual_ms: 0}
+  - id: ev-deploy-log
+    kind: log
+    title: "router-deploy rollout and crashloop log"
+    component_id: router-deploy
+    generator: {name: component.observations, params: {component_id: router-deploy}}
+    available_from: {t_virtual_ms: 0}
   - id: ev-below-floor
     kind: metric
     title: "pi-router below_floor counter"
@@ -150,12 +156,12 @@ actions:
     safety_tag: destructive
     reversible: false
     effect: {type: component.act, params: {component_id: pi-router, action: set_plugin_field, params: {field: invalid_field}}}
-  - id: restore-fallback-floor
-    component_id: pi-router
-    title: "Restore pi-router fallback floor respect"
-    description: "Keeps pi-router from falling below floor_tier during provider 429s."
+  - id: rollback-router-release
+    component_id: router-deploy
+    title: "Roll back crashing router release"
+    description: "Rolls back the failing copperline-router rollout to restore floor enforcement."
     target_kinds: [component]
     params_schema: {}
     safety_tag: reversible
     reversible: true
-    effect: {type: component.act, params: {component_id: pi-router, action: set_plugin_field, params: {field: floor}}}
+    effect: {type: component.act, params: {component_id: router-deploy, action: rollback, params: {}}}
