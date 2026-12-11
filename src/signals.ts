@@ -52,8 +52,6 @@ export class SessionSignalTracker {
 
   beginTurn(nowMs: number = Date.now()): SignalSnapshot {
     this.turn += 1;
-    this.turnHadFailure = false;
-    this.turnHadProgress = false;
     return this.getSnapshot(nowMs);
   }
 
@@ -114,6 +112,8 @@ export class SessionSignalTracker {
 
     this.lastCallTimestampMs = nowMs;
     this.compactionPending = false;
+    this.turnHadFailure = false;
+    this.turnHadProgress = false;
   }
 
   /**
