@@ -6,12 +6,12 @@ import {
   evaluateSwitchEconomics,
   isPrefixCacheWarm,
   normalizeUsagePayload
-} from "../economics.js";
-import { createDecisionEngine } from "../engines/index.js";
-import { HeuristicEngine } from "../engines/heuristic.js";
-import { ScoredEngine } from "../engines/scored.js";
-import { applyPolicy, validatePolicy } from "../policy.js";
-import type { EngineInput, PolicyConfig } from "../types.js";
+} from "../src/economics.js";
+import { createDecisionEngine } from "../src/engines/index.js";
+import { HeuristicEngine } from "../src/engines/heuristic.js";
+import { ScoredEngine } from "../src/engines/scored.js";
+import { applyPolicy, validatePolicy } from "../src/policy.js";
+import type { EngineInput, PolicyConfig } from "../src/types.js";
 
 function makePolicy(): PolicyConfig {
   return validatePolicy({

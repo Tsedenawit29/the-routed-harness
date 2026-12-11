@@ -4,7 +4,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "rm -rf /tmp/copperline-test-dist && tsc --outDir /tmp/copperline-test-dist --noEmit false && node --test /tmp/copperline-test-dist/tests/*.test.js && rm -rf /tmp/copperline-test-dist"
   },
   "devDependencies": {
     "typescript": "^5.7.0",

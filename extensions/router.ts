@@ -267,6 +267,7 @@ function createLiveSubtaskExecutor(params: {
 
 interface PendingTurnDecision {
   turn: number;
+  turnStartMs: number;
   engineInput: EngineInput;
   suggestion: EngineSuggestion;
   policyDecision: PolicyDecision;
@@ -318,6 +319,7 @@ export function createCopperlineRouterExtension(
   let currentTier: Tier = policy.default_tier;
   let latestTaskText = "";
   let estimatedContextTokens = 1500;
+  let cumulativeReferenceCostUsd = 0;
   let pendingTurn: PendingTurnDecision | null = null;
   let lastReceipt: string | null = null;
 
@@ -421,7 +423,8 @@ export function createCopperlineRouterExtension(
 
   // Lifecycle: turn_start -> Level 1 per-call routing decision BEFORE every LLM call
   pi.on("turn_start", async (event, ctx) => {
-    const snapshot = signalTracker.beginTurn(nowMs());
+    const turnStartMs = nowMs();
+    const snapshot = signalTracker.beginTurn(turnStartMs);
     const contextTokensFromEvent =
       typeof event.contextTokens === "number"
         ? event.contextTokens
@@ -449,7 +452,8 @@ export function createCopperlineRouterExtension(
       failedTestsCount: snapshot.failedTestsCount,
       repeatedEditsCount: snapshot.repeatedEditsCount,
       stalledTurnsCount: snapshot.stalledTurnsCount,
-      currentTier
+      currentTier,
+      cumulativeReferenceCostUsd
     };
 
     if (!routingEnabled && pinnedTier !== null) {
@@ -489,6 +493,7 @@ export function createCopperlineRouterExtension(
 
       pendingTurn = {
         turn: snapshot.turn,
+        turnStartMs,
         engineInput,
         suggestion,
         policyDecision,
@@ -508,12 +513,17 @@ export function createCopperlineRouterExtension(
     // 2) Policy guard runs AFTER engine (enforces sensitive_paths floor & signal_step_up)
     const policyDecision = applyPolicy(policy, engineInput, suggestion);
     const requiredFloorTier = getRequiredFloorForPaths(policy, snapshot.touchedPaths);
+    const costCeilingReached =
+      cumulativeReferenceCostUsd >= policy.limits.max_reference_cost_usd_per_task &&
+      requiredFloorTier === 1;
     const stepUpSignalActive =
-      (policy.rules.step_up.on_failed_tests && snapshot.failedTestsCount > 0) ||
-      snapshot.repeatedEditsCount >= policy.rules.step_up.on_repeated_file_edits ||
-      snapshot.stalledTurnsCount >= policy.rules.step_up.on_stalled_turns;
+      !costCeilingReached &&
+      ((policy.rules.step_up.on_failed_tests && snapshot.failedTestsCount > 0) ||
+        snapshot.repeatedEditsCount >= policy.rules.step_up.on_repeated_file_edits ||
+        snapshot.stalledTurnsCount >= policy.rules.step_up.on_stalled_turns);
     const floorActive = requiredFloorTier > 1 && policyDecision.finalTier <= requiredFloorTier;
-    const forcedByPolicy = policyDecision.overrodeEngine || floorActive || stepUpSignalActive;
+    const forcedByPolicy =
+      policyDecision.overrodeEngine || floorActive || stepUpSignalActive || costCeilingReached;
     const effectiveEffort: ReasoningEffort =
       stepUpSignalActive && policyDecision.finalTier === 2 ? "high" : policyDecision.effort;
 
@@ -553,6 +563,7 @@ export function createCopperlineRouterExtension(
 
     pendingTurn = {
       turn: snapshot.turn,
+      turnStartMs,
       engineInput,
       suggestion,
       policyDecision,
@@ -595,6 +606,7 @@ export function createCopperlineRouterExtension(
       estimatedContextTokens = normalizedUsage.totalInputTokens + normalizedUsage.outputTokens;
     }
 
+    const endTimeMs = nowMs();
     const tierUsed = activeTurn?.chosenTier ?? currentTier;
     const costs = normalizedUsage
       ? computeCallCosts(policy, tierUsed, normalizedUsage)
@@ -603,8 +615,10 @@ export function createCopperlineRouterExtension(
           tier: tierUsed,
           actualSpendUsd: 0,
           referenceCostUsd: 0,
+          referenceBreakdownUsd: { cachedInput: 0, uncachedInput: 0, output: 0 },
           configABaselineCostUsd: 0
         };
+    cumulativeReferenceCostUsd += costs.referenceCostUsd;
 
     let errorEvent: ErrorSwitchEvent | null = null;
     let outcome: TaskOutcome = "ok";
@@ -652,12 +666,15 @@ export function createCopperlineRouterExtension(
     signalTracker.completeTurn(nowMs(), hadProgress);
 
     if (activeTurn) {
+      const callLatencyMs = Math.max(0, endTimeMs - activeTurn.turnStartMs);
       const selectedModelCfg = getModelConfig(policy, activeTurn.chosenTier);
       const record: DecisionTraceRecord = {
-        timestamp: new Date(nowMs()).toISOString(),
+        timestamp: new Date(endTimeMs).toISOString(),
         sessionId: traceLogger.getSessionId(),
         level: "call",
         turn: activeTurn.turn,
+        callLatencyMs,
+        exceededTargetLatency: callLatencyMs > policy.limits.target_latency_ms,
         engineInput: compactEngineInputForTrace(activeTurn.engineInput),
         engineSuggestion: activeTurn.suggestion,
         policyDecision: activeTurn.policyDecision,
@@ -674,6 +691,7 @@ export function createCopperlineRouterExtension(
         usage: normalizedUsage,
         actualSpendUsd: costs.actualSpendUsd,
         referenceCostUsd: costs.referenceCostUsd,
+        referenceBreakdownUsd: costs.referenceBreakdownUsd,
         configABaselineCostUsd: costs.configABaselineCostUsd,
         errorEvent,
         subtaskContext: null,

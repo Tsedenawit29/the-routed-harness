@@ -56,6 +56,7 @@ export interface EngineInput {
   repeatedEditsCount: number;
   stalledTurnsCount: number;
   currentTier: Tier;
+  cumulativeReferenceCostUsd?: number;
 }
 
 export interface EngineSuggestion {

@@ -202,6 +202,7 @@ export class SubtaskRouter {
     const chosenTier = economics.effectiveTier;
     const chosenModel = getModelConfig(this.policy, chosenTier);
 
+    const startMs = Date.now();
     const response = await this.executor({
       subtaskId,
       tier: chosenTier,
@@ -210,6 +211,7 @@ export class SubtaskRouter {
       effort: policyDecision.effort,
       writtenSpec
     });
+    const callLatencyMs = Math.max(0, Date.now() - startMs);
 
     const usage: NormalizedUsage = response.rawUsage
       ? normalizeUsagePayload(response.rawUsage)
@@ -239,6 +241,8 @@ export class SubtaskRouter {
       sessionId: this.traceLogger.getSessionId(),
       level: "subtask",
       turn: request.parentTurn,
+      callLatencyMs,
+      exceededTargetLatency: callLatencyMs > this.policy.limits.target_latency_ms,
       engineInput: compactEngineInputForTrace(childInput),
       engineSuggestion: suggestion,
       policyDecision,
@@ -255,6 +259,7 @@ export class SubtaskRouter {
       usage,
       actualSpendUsd: costs.actualSpendUsd,
       referenceCostUsd: costs.referenceCostUsd,
+      referenceBreakdownUsd: costs.referenceBreakdownUsd,
       configABaselineCostUsd: costs.configABaselineCostUsd,
       errorEvent: null,
       subtaskContext: contextAudit,

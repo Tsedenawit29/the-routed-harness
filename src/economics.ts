@@ -37,11 +37,18 @@ export interface NormalizedUsage {
   totalTokens: number;
 }
 
+export interface CostBreakdownUsd {
+  cachedInput: number;
+  uncachedInput: number;
+  output: number;
+}
+
 export interface CallCostSummary {
   modelId: string;
   tier: Tier;
   actualSpendUsd: number;
   referenceCostUsd: number;
+  referenceBreakdownUsd: CostBreakdownUsd;
   configABaselineCostUsd: number;
 }
 
@@ -302,20 +309,28 @@ export function normalizeUsagePayload(raw: unknown): NormalizedUsage {
   };
 }
 
-export function computeModelReferenceCostUsd(model: ModelConfig, usage: NormalizedUsage): number {
+export function computeModelCostBreakdownUsd(
+  model: ModelConfig,
+  usage: NormalizedUsage
+): CostBreakdownUsd {
   const inputRate = model.input_per_1m_usd / ONE_MILLION;
   const outputRate = model.output_per_1m_usd / ONE_MILLION;
-  return (
-    usage.uncachedInputTokens * inputRate +
+  const cachedInput =
     usage.cachedReadTokens * inputRate * model.cache_read_multiplier +
-    usage.cachedWriteTokens * inputRate * model.cache_write_multiplier +
-    usage.outputTokens * outputRate
-  );
+    usage.cachedWriteTokens * inputRate * model.cache_write_multiplier;
+  const uncachedInput = usage.uncachedInputTokens * inputRate;
+  const output = usage.outputTokens * outputRate;
+  return { cachedInput, uncachedInput, output };
+}
+
+export function computeModelReferenceCostUsd(model: ModelConfig, usage: NormalizedUsage): number {
+  const split = computeModelCostBreakdownUsd(model, usage);
+  return split.cachedInput + split.uncachedInput + split.output;
 }
 
 /**
- * Computes actual spend ($0.00 on free-tier routes), published reference spend for the chosen tier,
- * and estimated Config A (tier_2) reference baseline cost for end-of-task receipts.
+ * Computes actual spend ($0.00 on free-tier routes), published reference spend (split into
+ * cached input, uncached input, and output), and estimated Config A (tier_2) baseline cost.
  */
 export function computeCallCosts(
   policy: PolicyConfig,
@@ -323,7 +338,11 @@ export function computeCallCosts(
   usage: NormalizedUsage
 ): CallCostSummary {
   const model = getModelConfig(policy, tier);
-  const referenceCostUsd = computeModelReferenceCostUsd(model, usage);
+  const referenceBreakdownUsd = computeModelCostBreakdownUsd(model, usage);
+  const referenceCostUsd =
+    referenceBreakdownUsd.cachedInput +
+    referenceBreakdownUsd.uncachedInput +
+    referenceBreakdownUsd.output;
   const configABaselineCostUsd = computeModelReferenceCostUsd(policy.models.tier_2, usage);
   const actualSpendUsd = model.actual_spend_usd === 0 ? 0 : referenceCostUsd;
 
@@ -332,6 +351,7 @@ export function computeCallCosts(
     tier,
     actualSpendUsd,
     referenceCostUsd,
+    referenceBreakdownUsd,
     configABaselineCostUsd
   };
 }

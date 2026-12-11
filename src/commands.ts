@@ -89,8 +89,10 @@ export function formatEndOfTaskReceipt(
     `Session: ${summary.sessionId} (${summary.callDecisions} main call(s), ${summary.subtaskDecisions} sub-task(s))`,
     `Model mix: Tier 1 (${tier1Model.model_id}) = ${summary.tierMix.tier_1} (${t1Pct}%) | Tier 2 (${tier2Model.model_id}) = ${summary.tierMix.tier_2} (${t2Pct}%)`,
     `Actual spend: $${summary.actualSpendUsd.toFixed(2)}`,
-    `Reference spend: ${fmtUsd(summary.referenceSpendUsd)} (${summary.totalInputTokens} input tokens, ${summary.totalCachedReadTokens} cached, ${summary.totalOutputTokens} output tokens)`,
+    `Reference spend: ${fmtUsd(summary.referenceSpendUsd)} (cached in: ${fmtUsd(summary.referenceBreakdownUsd.cachedInput)}, uncached in: ${fmtUsd(summary.referenceBreakdownUsd.uncachedInput)}, output: ${fmtUsd(summary.referenceBreakdownUsd.output)})`,
+    `Tokens: ${summary.totalCachedReadTokens} cached input, ${summary.totalUncachedInputTokens} uncached input, ${summary.totalOutputTokens} output`,
     `Cache hit rate: ${cachePct}%`,
+    `Latency: median ${Math.round(summary.medianCallLatencyMs)} ms/call | wall-clock ${Math.round(summary.wallClockMs)} ms`,
     `Model switches: ${summary.switchCount} (cross-model thinking-block drops: ${summary.thinkingBlocksDroppedCount})`,
     `Estimated reference cost if pinned to Config A (${tier2Model.model_id}) [ESTIMATE]: ${fmtUsd(summary.estimatedPinnedConfigACostUsd)} (estimated savings: ${fmtUsd(estSavings)} / ${estSavingsPct}%)`,
     "==============================================="

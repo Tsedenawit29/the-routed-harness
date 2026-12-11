@@ -1,0 +1,33 @@
+FROM node:22-slim
+
+# Install minimal runtime tools needed by Pi coding agent inside the sandbox
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends bash ca-certificates git \
+  && rm -rf /var/lib/apt/lists/*
+
+# Pin exact @earendil-works/pi-coding-agent version for reproducible container runs
+ARG PI_CODING_AGENT_VERSION=1.9.1
+RUN npm install -g "@earendil-works/pi-coding-agent@${PI_CODING_AGENT_VERSION}"
+
+WORKDIR /workspace
+
+# Install devDependencies and verify TypeScript compiles cleanly at build time
+COPY package.json package-lock.json tsconfig.json ./
+RUN npm ci --no-audit --no-fund
+
+COPY policy.yaml POLICY.md README.md ./
+COPY src ./src
+COPY extensions ./extensions
+COPY tests ./tests
+COPY scripts ./scripts
+
+RUN npm run typecheck \
+  && npm test \
+  && mkdir -p /workspace/traces /workspace/runs \
+  && chown -R node:node /workspace
+
+# Run strictly as non-root user inside the isolated container (never with host credentials baked in)
+USER node
+
+ENTRYPOINT ["pi", "-e", "./extensions/router.ts"]
+

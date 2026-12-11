@@ -10,8 +10,8 @@ import {
   type PiExtensionContext,
   type PiModelDescriptor,
   type PiToolSpec
-} from "../../extensions/router.js";
-import { loadAndValidatePolicyFile, parseSimpleYaml } from "../policy-loader.js";
+} from "../extensions/router.js";
+import { loadAndValidatePolicyFile, parseSimpleYaml } from "../src/policy-loader.js";
 
 class FakePiHarness implements PiExtensionAPI {
   readonly listeners = new Map<

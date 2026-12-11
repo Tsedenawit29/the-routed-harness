@@ -63,6 +63,29 @@ export function applyPolicy(
     };
   }
 
+  const cumulativeCost = input.cumulativeReferenceCostUsd ?? 0;
+  if (
+    cumulativeCost >= policy.limits.max_reference_cost_usd_per_task &&
+    requiredFloor === 1
+  ) {
+    if (suggestion.suggestedTier > 1) {
+      return {
+        finalTier: 1,
+        effort: "low",
+        ruleFired: "task_cost_ceiling_cap",
+        overrodeEngine: true,
+        reason: `Cumulative task reference spend ($${cumulativeCost.toFixed(4)}) reached ceiling ($${policy.limits.max_reference_cost_usd_per_task.toFixed(2)}); capped non-sensitive call to tier 1`
+      };
+    }
+    return {
+      finalTier: 1,
+      effort: suggestion.effort,
+      ruleFired: "task_cost_ceiling_active",
+      overrodeEngine: false,
+      reason: `Task reference cost ceiling ($${policy.limits.max_reference_cost_usd_per_task.toFixed(2)}) reached; holding tier 1`
+    };
+  }
+
   if (
     (policy.rules.step_up.on_failed_tests && input.failedTestsCount > 0) ||
     input.repeatedEditsCount >= policy.rules.step_up.on_repeated_file_edits ||

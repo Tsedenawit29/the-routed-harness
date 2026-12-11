@@ -7,13 +7,13 @@ import {
   classifyStatusCode,
   loadProviderKeyPools,
   ProviderErrorGuard
-} from "../errors.js";
-import { HeuristicEngine } from "../engines/heuristic.js";
-import { validatePolicy } from "../policy.js";
-import { evaluateStepDown, SessionSignalTracker } from "../signals.js";
-import { SubtaskRouter } from "../subtask.js";
-import { TraceLogger } from "../traces.js";
-import type { PolicyConfig } from "../types.js";
+} from "../src/errors.js";
+import { HeuristicEngine } from "../src/engines/heuristic.js";
+import { validatePolicy } from "../src/policy.js";
+import { evaluateStepDown, SessionSignalTracker } from "../src/signals.js";
+import { SubtaskRouter } from "../src/subtask.js";
+import { TraceLogger } from "../src/traces.js";
+import type { PolicyConfig } from "../src/types.js";
 
 function makePolicy(): PolicyConfig {
   return validatePolicy({

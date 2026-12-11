@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import type { NormalizedUsage, SwitchEvaluation } from "./economics.js";
+import type { CostBreakdownUsd, NormalizedUsage, SwitchEvaluation } from "./economics.js";
 import type { ErrorSwitchEvent } from "./errors.js";
 import type { StepDownDecision } from "./signals.js";
 import type {
@@ -27,6 +27,8 @@ export interface DecisionTraceRecord {
   sessionId: string;
   level: "call" | "subtask";
   turn: number;
+  callLatencyMs: number | null;
+  exceededTargetLatency: boolean;
   engineInput: Omit<EngineInput, "taskText"> & { taskTextPreview: string };
   engineSuggestion: EngineSuggestion;
   policyDecision: PolicyDecision;
@@ -43,6 +45,7 @@ export interface DecisionTraceRecord {
   usage: NormalizedUsage | null;
   actualSpendUsd: number;
   referenceCostUsd: number;
+  referenceBreakdownUsd: CostBreakdownUsd;
   configABaselineCostUsd: number;
   errorEvent: ErrorSwitchEvent | null;
   subtaskContext: SubtaskContextAudit | null;
@@ -59,11 +62,15 @@ export interface SessionTraceSummary {
   thinkingBlocksDroppedCount: number;
   actualSpendUsd: number;
   referenceSpendUsd: number;
+  referenceBreakdownUsd: CostBreakdownUsd;
   estimatedPinnedConfigACostUsd: number;
   totalInputTokens: number;
   totalCachedReadTokens: number;
+  totalUncachedInputTokens: number;
   totalOutputTokens: number;
   cacheHitRate: number;
+  medianCallLatencyMs: number;
+  wallClockMs: number;
 }
 
 export function sanitizeSessionId(sessionId: string): string {
@@ -82,9 +89,23 @@ export function compactEngineInputForTrace(
   };
 }
 
+function computeMedian(values: readonly number[]): number {
+  if (values.length === 0) {
+    return 0;
+  }
+  const sorted = [...values].sort((a, b) => a - b);
+  const mid = Math.floor(sorted.length / 2);
+  if (sorted.length % 2 === 1) {
+    return sorted[mid] ?? 0;
+  }
+  const left = sorted[mid - 1] ?? 0;
+  const right = sorted[mid] ?? 0;
+  return (left + right) / 2;
+}
+
 /**
  * Appends one JSONL record per routing decision to traces/<session-id>.jsonl
- * and provides session-level aggregation for `/route` and end-of-task receipts.
+ * and provides session-level aggregation for `/route`, end-of-task receipts, and RESULTS.md.
  */
 export class TraceLogger {
   private readonly tracesDir: string;
@@ -146,10 +167,17 @@ export function summarizeTraceRecords(
   let thinkingBlocksDroppedCount = 0;
   let actualSpendUsd = 0;
   let referenceSpendUsd = 0;
+  let cachedInputCost = 0;
+  let uncachedInputCost = 0;
+  let outputCost = 0;
   let estimatedPinnedConfigACostUsd = 0;
   let totalInputTokens = 0;
   let totalCachedReadTokens = 0;
+  let totalUncachedInputTokens = 0;
   let totalOutputTokens = 0;
+  const latencies: number[] = [];
+  let minStartMs: number | null = null;
+  let maxEndMs: number | null = null;
 
   for (const rec of records) {
     if (rec.level === "subtask") {
@@ -170,15 +198,37 @@ export function summarizeTraceRecords(
     }
     actualSpendUsd += rec.actualSpendUsd;
     referenceSpendUsd += rec.referenceCostUsd;
+    cachedInputCost += rec.referenceBreakdownUsd?.cachedInput ?? 0;
+    uncachedInputCost += rec.referenceBreakdownUsd?.uncachedInput ?? 0;
+    outputCost += rec.referenceBreakdownUsd?.output ?? 0;
     estimatedPinnedConfigACostUsd += rec.configABaselineCostUsd;
+
+    if (typeof rec.callLatencyMs === "number" && rec.callLatencyMs >= 0) {
+      latencies.push(rec.callLatencyMs);
+    }
+
+    const endMs = Date.parse(rec.timestamp);
+    if (!Number.isNaN(endMs)) {
+      const startMs = endMs - (rec.callLatencyMs ?? 0);
+      if (minStartMs === null || startMs < minStartMs) {
+        minStartMs = startMs;
+      }
+      if (maxEndMs === null || endMs > maxEndMs) {
+        maxEndMs = endMs;
+      }
+    }
+
     if (rec.usage) {
       totalInputTokens += rec.usage.totalInputTokens;
       totalCachedReadTokens += rec.usage.cachedReadTokens;
+      totalUncachedInputTokens += rec.usage.uncachedInputTokens;
       totalOutputTokens += rec.usage.outputTokens;
     }
   }
 
   const cacheHitRate = totalInputTokens > 0 ? totalCachedReadTokens / totalInputTokens : 0;
+  const wallClockMs =
+    minStartMs !== null && maxEndMs !== null ? Math.max(0, maxEndMs - minStartMs) : 0;
 
   return {
     sessionId,
@@ -190,11 +240,18 @@ export function summarizeTraceRecords(
     thinkingBlocksDroppedCount,
     actualSpendUsd,
     referenceSpendUsd,
+    referenceBreakdownUsd: {
+      cachedInput: cachedInputCost,
+      uncachedInput: uncachedInputCost,
+      output: outputCost
+    },
     estimatedPinnedConfigACostUsd,
     totalInputTokens,
     totalCachedReadTokens,
+    totalUncachedInputTokens,
     totalOutputTokens,
-    cacheHitRate
+    cacheHitRate,
+    medianCallLatencyMs: computeMedian(latencies),
+    wallClockMs
   };
 }
-
