@@ -1,47 +1,121 @@
-# Copperline Pi Model Router (`copperline-router`)
+# Copperline Pi Model Router (`copperline-pi-router`)
 
-A transparent, cache-aware model and reasoning-effort routing plugin designed for the Pi coding agent (`@earendil-works/pi-coding-agent`).
+A transparent, cache-aware, two-level model and reasoning-effort routing extension built for **Pi** (`@earendil-works/pi-coding-agent@1.9.1`).
 
-Designed for Copperline's 220-engineer organization in Toronto, `copperline-router` decides—call by call and sub-task by sub-task—which model tier (`claude-haiku-4-5`, `claude-sonnet-4-20250514`, or `claude-sonnet-4-5`) handles the next piece of work while pricing prompt-cache invalidation penalties (`0.10x` cache read vs `1.25x` cache write over a 5-minute TTL) and enforcing tier floors on sensitive paths (`payments/`, `auth/`).
+Designed for Copperline's 220-engineer organization, `copperline-pi-router` decides—before every LLM call within a session (**Level 1**) and across isolated written-spec sub-tasks (**Level 2**)—which model tier and reasoning effort handles the work. It prices prompt-cache invalidation penalties before switching, strictly separates swappable decision engines from fail-closed policy floors, tracks `$0.00` free-tier actual spend alongside published reference costs, and exposes plain-English receipts and a one-command `/route off` kill switch.
 
-## Core Design Principles
-* **Cache-Aware Switching:** Models prompt-cache read/write economics (`stayCostEstimate` vs `switchCostEstimate`) before switching models mid-session so warm prefixes are not invalidated unnecessarily.
-* **Separation of Concerns:** Separates task classification (`heuristics-engine` / `llm-suggester`) from the **Policy Gatekeeper** (`policy.yaml` floors, budget scope, fallback rules, and `/route` overrides).
-* **Glass-Box Explainability:** Exposes routing decisions, cache TTL state, and floor evaluations via decision logs (`router-decisions.jsonl` / `router-traces`) and CLI controls (`/route status`, `/route why`, `/route off`, `/route pin <model>`).
-* **Sub-Task Isolation:** Routes lightweight `summarize` tasks to Tier 1 without breaking warm main-session caches, while holding `review` and `plan` tasks on protected paths at Tier 3.
+![Copperline Pi Model Router Architecture](docs/assets/router-architecture.svg)
 
-## Week 1 Interim Status (Sim Hours)
-The Sim Hours world and all four incident scenarios in `interim/world/` are validated and **admitted (4 of 4 green)** in Swan assignment `affffb83-53dd-4ce0-b6fb-3ee1252be91c`:
+---
 
-* **World:** `software/emkedemealemtsedenya-copperline-pi-router` (`11` components, observed via `finops-dashboard`)
-* **Scenarios:**
-  * `policy-schema-drift` — *Payment PR Reviews Silently Downgraded After Policy Config Refactor* (`pi-router.policy_field_renamed`)
-  * `prompt-prefix-cache-reset` — *Slow LLM Responses After Cache Reset With New Prompt Prefix* (`router-flags.stale_cache`)
-  * `provider-usage-schema-change` — *Phantom FinOps Spend Spike After Provider Renames Cache Usage Field* (`llm-provider.usage_fields_renamed`)
-  * `rate-limit-fallback-bypass` — *Afternoon 429 Burst Drops Sensitive Code Reviews to Haiku* (`router-deploy.crashing_release`)
+## Key Capabilities
 
-See [ADMISSION.md](interim/ADMISSION.md) for the verified Swan hashes, check IDs, and oracle actions.
+- **Policy Strictly Separate From Engines ([policy.yaml](policy.yaml), [POLICY.md](POLICY.md), [src/policy.ts](src/policy.ts)):** Human-readable `policy.yaml` is validated fail-closed at startup. `applyPolicy` always runs *after* the engine so prompt text or engine advice can never push sensitive paths (`payments/**`, `auth/**`) below Tier 2 (`gemini-4-hydrogen`).
+- **Two Swappable Zero-Cost Engines ([src/engines/](src/engines/)):** Swap via `ROUTER_ENGINE=heuristic|scored` without editing `policy.yaml`:
+  - `HeuristicEngine` ([src/engines/heuristic.ts](src/engines/heuristic.ts)) — Deterministic zero-LLM session-feature rules.
+  - `ScoredEngine` ([src/engines/scored.ts](src/engines/scored.ts)) — Weighted logistic scorer over normalized session features (with optional hosted classifier delegate and zero-spend deterministic fallback).
+- **Pre-Switch Cache Economics & Normalized Usage ([src/economics.ts](src/economics.ts)):** Prices warm vs. cold `stayCostUsd` against `switchCostUsd` using prefix tokens, `300s` TTL, and Pi compaction resets; blocks uneconomical warm switches unless forced by policy; normalizes post-call cached/uncached/output tokens across OpenRouter/OpenAI, Google Gemini, and Anthropic payloads.
+- **Two Levels of Routing ([extensions/router.ts](extensions/router.ts), [src/subtask.ts](src/subtask.ts)):**
+  - *Level 1 (Per-call):* Switches via `pi.setModel()` and `pi.setThinkingLevel()` in `turn_start` without mutating Pi's outgoing prompt prefix.
+  - *Level 2 (`route_subtask` tool):* Hands focused sub-tasks to a fresh context with a compact written spec (zero parent history), logging exact child context characters and reference cost while preserving policy floors.
+- **Run-Time Signals & Error Guardrails ([src/signals.ts](src/signals.ts), [src/errors.ts](src/errors.ts)):** Steps up on failed test commands, `>= 3` repeated file edits, or `>= 3` stalled turns; steps down only after `>= 2` clean turns with a cold cache; handles HTTP `413` (shorten/switch without identical retry), `429`, and `503` (backoff + `.env` backup key rotation + floor-locked fallback protection).
+- **Visibility, Kill Switch & Auditable JSONL Traces ([src/commands.ts](src/commands.ts), [src/traces.ts](src/traces.ts)):** `/route` (`/route why`, `/route receipt`), single-command `/route off` pin, end-of-task receipt (with Config A `[ESTIMATE]`, cost split, cache hit rate, and median call latency), and per-decision JSONL records in `traces/<session-id>.jsonl`.
+
+---
+
+## `$0.00` Free-Tier Model Pool & Published Reference Rates
+
+| Tier | Config | Provider | Model ID | Actual Spend | Ref Input / 1M | Ref Output / 1M | Cache Read | Cache Write | TTL |
+| --- | --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| **Tier 1** *(Default)* | Config B | `openrouter` | `nvidia/nemotron-3-ultra-550b-a55b:free` | **`$0.00`** | `$0.25` | `$2.00` | `0.40x` | `1.00x` | `300s` |
+| **Tier 2** *(Floor / Frontier)* | Config A | `google` | `gemini-4-hydrogen` | **`$0.00`** | `$1.50` | `$7.50` | `0.05x` | `1.00x` | `300s` |
+
+*Reference price gap: **6.0x input** and **3.75x output** (`>= 3x` on both; checked 2026-12-11 / 2026-12-12).*
+
+---
 
 ## Repository Structure
+
 ```text
-├── README.md               # Project overview, architecture, interim status, and attributions
-├── PREDICTIONS.md          # Pre-evaluation failure probabilities (Brier-scored later)
-├── FAILURES.md             # (Planned) Post-evaluation failure analysis & Brier score
-├── interim/                # Week 1 Interim: Sim Hours world, scenarios & documentation
-│   ├── world/
-│   │   ├── world.yaml      # Copperline Sim Hours world (11 components)
-│   │   └── scenarios/      # 4 admitted scenarios + synced .zip bundles
-│   ├── ADMISSION.md        # Verified Swan Sim Hours Admission results and hashes
-│   ├── PLAYS.md            # Human and baseline agent play records & debriefs
-│   └── SOURCES.md          # Documented provider/Pi mechanisms and references
-├── plugin/                 # (Planned) Pi extension source code & policy.yaml
-└── eval/                   # (Planned) Evaluation harness and paired results
+├── README.md                        # Overview, architecture diagram, setup, and provenance
+├── POLICY.md                        # 1:1 human-readable specification matching policy.yaml & code
+├── PREDICTIONS.md                   # Frozen pre-evaluation failure probabilities (Brier-scored later)
+├── policy.yaml                      # Versioned fail-closed routing policy (v1.0.0)
+├── Dockerfile.pi                    # Isolated container pinning @earendil-works/pi-coding-agent@1.9.1
+├── .env.example                     # Safe template for GEMINI_API_KEY & OPENROUTER_API_KEY
+├── package.json                     # Typecheck & test scripts (Node 22 + strict TypeScript)
+├── tsconfig.json                    # Strict NodeNext TypeScript configuration
+├── docs/                            # Technical documentation, references & diagram assets
+│   ├── ARCHITECTURE.md              # 4-stage pipeline, Level 1 vs Level 2 context, and cache math
+│   ├── REFERENCES.md                # Provider price sheets, Pi docs, SWE-rebench & research papers
+│   └── assets/
+│       └── router-architecture.svg  # Vector architecture diagram of copperline-pi-router
+├── extensions/                      # Pi ExtensionAPI entrypoints
+│   ├── router.ts                    # Main router extension (`pi -e ./extensions/router.ts`)
+│   └── setmodel-probe.ts            # Probe verifying `pi.setModel()` takes effect on next LLM call
+├── src/                             # Modular TypeScript router core
+│   ├── types.ts                     # Core types & DecisionEngine interface
+│   ├── policy-loader.ts             # Zero-dependency YAML parser & startup validator
+│   ├── policy.ts                    # Sensitive path floors, cost ceiling & step-up guard
+│   ├── economics.ts                 # Stay-vs-switch cache pricing & multi-provider usage normalizer
+│   ├── signals.ts                   # Run-time failure/edit/stall signals, compaction & step-down
+│   ├── errors.ts                    # .env key pools & 413 / 429 / 503 floor-safe error guardrails
+│   ├── subtask.ts                   # Level 2 isolated written-spec sub-task router
+│   ├── commands.ts                  # `/route`, `/route off` kill switch & end-of-task receipt
+│   ├── traces.ts                    # JSONL decision logger, cost breakdown & median latency summary
+│   └── engines/
+│       ├── index.ts                 # Swappable engine factory (`ROUTER_ENGINE=heuristic|scored`)
+│       ├── heuristic.ts             # Deterministic zero-LLM session-feature engine
+│       └── scored.ts                # Weighted logistic session-feature scorer + classifier fallback
+├── tests/                           # Unit & end-to-end integration test suites (`npm test`)
+│   ├── step1.test.ts                # Policy validation, floors, engines & cache switch math
+│   ├── step2.test.ts                # Signals, step-down, 413/429/503 guardrails & sub-tasks
+│   ├── step3.test.ts                # Full multi-turn Pi ExtensionAPI, compaction & /route tests
+│   └── step4.test.ts                # POLICY.md 1:1 parity, Dockerfile checks, ceiling & latency tests
+├── scripts/
+│   └── verify-docker.sh             # Builds Dockerfile.pi & verifies live `pi.setModel()` in Docker
+├── interim/                         # Week 1 Interim: admitted Sim Hours world, 4 scenarios & SOURCES.md
+├── runs/                            # Verification & Harbor run artifacts
+└── traces/                          # Per-session JSONL routing decision records
 ```
 
-## Third-Party Attributions & Provenance
-* **Pi Coding Agent (`@earendil-works/pi-coding-agent`):** Host agent harness (MIT License).
-* **Reference Inspiration (`pi-jev-router`):** Reviewed for Pi extension hook structure (`before_agent_start`) and session-level routing patterns (MIT License).
-* **Decision Engines:** Designed around two swappable engines documented in [world.yaml](interim/world/world.yaml) (`heuristics-engine` default and `llm-suggester`, implementation planned under `plugin/`).
+---
 
-## Security Notice
-Per operational safety rules, Pi executes shell and file edits without interactive permission prompts. All plugin testing and evaluations in this repository are designed to run strictly inside isolated containers with zero access to host credentials.
+## Local Verification & Docker Sandbox Testing
+
+> **Security Rule:** Pi runs tools and file edits without interactive permission prompts. Never run `pi` directly on your host machine where personal credentials live — always run Pi inside [Dockerfile.pi](Dockerfile.pi).
+
+### 1. Configure `.env` Locally (Never Committed)
+```bash
+cp .env.example .env
+# Add GEMINI_API_KEY and OPENROUTER_API_KEY inside .env (gitignored and dockerignored)
+```
+
+### 2. Run TypeScript Check & Automated Test Suite
+```bash
+npm run typecheck
+npm test
+```
+
+### 3. Build Container & Verify `pi.setModel()` Next-Call Behavior Inside Docker
+```bash
+./scripts/verify-docker.sh
+```
+This builds `copperline-pi-router:local` with pinned `@earendil-works/pi-coding-agent@1.9.1`, starts Pi on Tier 1 (`openrouter/nvidia/nemotron-3-ultra-550b-a55b:free`), triggers `sensitive_path_floor:payments/**` via `pi.setModel(gemini-4-hydrogen)`, and writes empirical proof to `runs/setmodel-report.json` and `traces/<session-id>.jsonl`.
+
+To open an interactive containerized Pi session and test `/route`, `/route why`, `/route off`, `/route on`, and `/route receipt`:
+```bash
+docker run --rm -it \
+  --env-file .env \
+  -v "$(pwd)/traces:/workspace/traces" \
+  copperline-pi-router:local
+```
+
+---
+
+## Pinned Platform & Third-Party Provenance
+
+- **Pinned Host Agent:** `@earendil-works/pi-coding-agent@1.9.1` (MIT License) inside `node:22-slim` ([Dockerfile.pi](Dockerfile.pi)).
+- **Decision Engines (No Jev Used):** Jev was not used in this project. Both `HeuristicEngine` ([src/engines/heuristic.ts](src/engines/heuristic.ts)) and `ScoredEngine` ([src/engines/scored.ts](src/engines/scored.ts)) are original zero-cost engines authored in this repository.
+- **Reference Inspiration (`pi-jev-router`, MIT License):** Reviewed only for Pi `ExtensionAPI` hook ergonomics (`before_agent_start` / `turn_start`). **100% of the code in this repository** (`src/`, `extensions/`, `tests/`, `scripts/`, `policy.yaml`, `POLICY.md`, `docs/`, and `interim/`) was written original for Copperline's router.
+- **Documentation & Citations:** See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/REFERENCES.md](docs/REFERENCES.md), and [interim/SOURCES.md](interim/SOURCES.md).
