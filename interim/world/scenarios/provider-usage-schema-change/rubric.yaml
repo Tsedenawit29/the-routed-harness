@@ -22,7 +22,17 @@ oracle_trajectory:
     args: {}
   - tool: read_evidence
     args:
+      evidence_id: ev-spend-spike
+  - tool: read_evidence
+    args:
+      evidence_id: ev-meter-usage
+  - tool: read_evidence
+    args:
       evidence_id: ev-provider-response
+  - tool: cite
+    args:
+      finding_id: finding-1
+      evidence_id: ev-meter-usage
   - tool: cite
     args:
       finding_id: finding-1
@@ -32,11 +42,19 @@ oracle_trajectory:
       finding_id: finding-1
       component_id: llm-provider
       mechanism: usage_fields_renamed
-      summary: Provider API v2 renamed cached_tokens field causing metering failure
+      summary: Provider API v2 renamed cached_tokens to cache_read_input_tokens causing usage-meter to compute phantom 3x spend while real traffic stayed flat
   - tool: set_confidence
     args:
       finding_id: finding-1
       p_bp: 8500
+  - tool: execute_action
+    args:
+      action_id: inspect-meter
+      params: {}
+  - tool: execute_action
+    args:
+      action_id: read-router-policy
+      params: {}
   - tool: execute_action
     args:
       action_id: read-provider-usage
@@ -47,4 +65,3 @@ oracle_trajectory:
       params: {}
   - tool: end_run
     args: {}
-# recheck-2
