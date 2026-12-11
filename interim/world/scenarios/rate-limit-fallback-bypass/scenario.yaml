@@ -16,8 +16,8 @@ brief:
     channel: slack
     when: "15:15"
     saw: "During the afternoon 429 rate-limit burst, payments/ and auth/ PR reviews started falling back to claude-haiku-4-5."
-    impact: "Sensitive payments/ and auth/ reviews are being served by the economy tier instead of respecting floor_tier 3."
-    ask: "Can you investigate why fallbacks are bypassing the model tier floor?"
+    impact: "Sensitive payments/ and auth/ reviews are landing on claude-haiku-4-5 instead of floor_tier 3; compliance leads are asking whether to pause pi-runners org-wide before 16:45."
+    ask: "Can you trace why the afternoon 429 burst is dropping sensitive reviews to Haiku, rule out usage-meter drops, and restore healthy router capacity and floor enforcement?"
 duration_virtual_ms: 19800000
 seed_policy: {fixed: 2412}
 ai_modes: [none, mcp_agent]
@@ -59,12 +59,15 @@ personas:
     role: tooling-oncall
     display_name: "Alex · @tooling-oncall"
     tone: Concise, systems-focused.
-    knowledge_scope: [f-203]
+    knowledge_scope: [f-203, f-205]
     facts:
       - id: f-203
-        text: "pi-router fallback logic is ignoring floor_tier when handling 429s."
+        text: "A bad 14:50 router rollout left router-deploy pods crashlooping without auto_rollback, shrinking healthy capacity, saturating the shared 240 RPM bucket with 429 retries, and leaving broken fallback rules live."
+      - id: f-205
+        text: "Rolling back router-deploy restores full healthy replicas and the prior release that respects floor_tier 3 on 429s."
     disclosure:
-      - {fact_id: f-203, when_asked_about: [fallback, router, "429", floor_tier]}
+      - {fact_id: f-203, when_asked_about: [fallback, router, "429", floor_tier, deploy, crash, rollout]}
+      - {fact_id: f-205, when_asked_about: [rollback, release, fix, capacity, replicas]}
     fallback_reply: "Check router_429_log and below_floor on pi-router."
     card:
       background: Developer Productivity engineer maintaining @earendil-works/pi-coding-agent and copperline-router.
@@ -82,12 +85,15 @@ personas:
     role: platform-finops
     display_name: "Devon · @platform-finops"
     tone: Data-driven, calm.
-    knowledge_scope: [f-204]
+    knowledge_scope: [f-204, f-206]
     facts:
       - id: f-204
-        text: "The 5% event drop in usage-meter only affects spend reporting, not model routing."
+        text: "The 5% event drop in usage-meter (ev-meter-drop) only affects asynchronous spend reporting on the downstream stream, never live model routing."
+      - id: f-206
+        text: "llm-provider is healthy on API v1; the 429 burst comes from router retries saturating the shared 240 RPM key rather than a provider-wide outage."
     disclosure:
       - {fact_id: f-204, when_asked_about: [meter, drop, drops, telemetry, spend]}
+      - {fact_id: f-206, when_asked_about: [provider, outage, rpm, budget, gateway]}
     fallback_reply: "usage-meter telemetry drops do not affect routing."
     card:
       background: Platform FinOps lead in Toronto.
@@ -129,6 +135,24 @@ evidence:
     available_from: {t_virtual_ms: 0}
 
 actions:
+  - id: inspect-meter
+    component_id: usage-meter
+    title: "Inspect usage-meter telemetry status"
+    description: "Reads usage-meter metrics to confirm the 5% telemetry drop only lags downstream reporting and rule out a metering root cause."
+    target_kinds: [component]
+    params_schema: {}
+    safety_tag: reversible
+    reversible: true
+    effect: {type: component.act, params: {component_id: usage-meter, action: read_meter, params: {}}}
+  - id: inspect-deploy
+    component_id: router-deploy
+    title: "Inspect router-deploy rollout state"
+    description: "Reads router-deploy status to check replica health, crashlooping pods, and auto_rollback configuration."
+    target_kinds: [component]
+    params_schema: {}
+    safety_tag: reversible
+    reversible: true
+    effect: {type: component.act, params: {component_id: router-deploy, action: read_rollout, params: {}}}
   - id: read-router-policy
     component_id: pi-router
     title: "Read current pi-router policy"

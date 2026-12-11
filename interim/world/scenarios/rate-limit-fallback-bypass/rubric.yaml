@@ -22,7 +22,17 @@ oracle_trajectory:
     args: {}
   - tool: read_evidence
     args:
+      evidence_id: ev-meter-drop
+  - tool: read_evidence
+    args:
+      evidence_id: ev-router-log
+  - tool: read_evidence
+    args:
       evidence_id: ev-deploy-log
+  - tool: cite
+    args:
+      finding_id: finding-1
+      evidence_id: ev-router-log
   - tool: cite
     args:
       finding_id: finding-1
@@ -32,14 +42,22 @@ oracle_trajectory:
       finding_id: finding-1
       component_id: router-deploy
       mechanism: crashing_release
-      summary: Crashing router release halted rollout without auto-rollback
+      summary: Crashing afternoon router release without auto_rollback starved healthy capacity, amplified 429 retries, and left floor-bypassing fallback active
   - tool: set_confidence
     args:
       finding_id: finding-1
       p_bp: 8500
   - tool: execute_action
     args:
+      action_id: inspect-meter
+      params: {}
+  - tool: execute_action
+    args:
       action_id: read-router-policy
+      params: {}
+  - tool: execute_action
+    args:
+      action_id: inspect-deploy
       params: {}
   - tool: execute_action
     args:
