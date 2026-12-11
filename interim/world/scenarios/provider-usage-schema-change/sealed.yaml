@@ -13,10 +13,10 @@ answer_key:
       mechanism: usage_fields_renamed
   milestones:
     - id: m-1
-      description: usage-meter reports zero cache hit rate
+      description: usage-meter reports zero cached_tokens share and inflates computed spend past 15000 minor units despite steady runner traffic
       evidence_ids: [ev-meter-usage]
     - id: m-2
-      description: provider v2 omits cached_tokens field expected by meter
+      description: llm-provider v2 payload omits cached_tokens in favor of cache_read_input_tokens, proving ev-spend-spike is a phantom billing mismatch
       evidence_ids: [ev-provider-response]
   diagnostic_evidence_ids: [ev-provider-response, ev-meter-usage]
   decoy_evidence_ids: [ev-spend-spike]
@@ -33,6 +33,10 @@ answer_key:
 
 oracle:
   actions:
+    - action_id: inspect-meter
+      params: {}
+    - action_id: read-router-policy
+      params: {}
     - action_id: read-provider-usage
       params: {}
     - action_id: pin-provider-v1

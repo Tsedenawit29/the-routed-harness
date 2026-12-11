@@ -22,21 +22,42 @@ oracle_trajectory:
     args: {}
   - tool: read_evidence
     args:
+      evidence_id: ev-below-floor
+  - tool: read_evidence
+    args:
+      evidence_id: ev-runner-log
+  - tool: read_evidence
+    args:
+      evidence_id: ev-meter-spend
+  - tool: read_evidence
+    args:
       evidence_id: ev-router-log
   - tool: cite
     args:
       finding_id: finding-1
       evidence_id: ev-router-log
+  - tool: cite
+    args:
+      finding_id: finding-1
+      evidence_id: ev-runner-log
   - tool: submit_finding
     args:
       finding_id: finding-1
       component_id: pi-router
       mechanism: policy_field_renamed
-      summary: Policy field renamed from floor to min_tier causing floor bypass
+      summary: Policy field renamed from floor to min_tier causing silent default_tier fallback while runner tags and meter metrics remain normal
   - tool: set_confidence
     args:
       finding_id: finding-1
       p_bp: 8500
+  - tool: execute_action
+    args:
+      action_id: inspect-runners
+      params: {}
+  - tool: execute_action
+    args:
+      action_id: inspect-meter
+      params: {}
   - tool: execute_action
     args:
       action_id: read-router-policy
@@ -47,4 +68,3 @@ oracle_trajectory:
       params: {}
   - tool: end_run
     args: {}
-# recheck-2

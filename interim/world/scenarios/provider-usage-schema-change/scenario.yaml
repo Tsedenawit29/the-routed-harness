@@ -16,8 +16,8 @@ brief:
     channel: slack
     when: "15:10"
     saw: "usage-meter started reporting 0% cached token share and daily spend jumped past our budget threshold."
-    impact: "FinOps dashboards show a phantom spend spike and #pi-router-ops is firing budget alerts across Toronto engineering."
-    ask: "Can you find out why cached tokens stopped counting and restore accurate spend metering?"
+    impact: "FinOps dashboards show a phantom >3x spend spike past the 15000 minor-unit daily threshold, and #pi-router-ops budget guards are pushing to halt pi-runners org-wide."
+    ask: "Can you check why cached tokens dropped to 0%, verify whether real runner traffic actually jumped, and restore accurate spend metering?"
 duration_virtual_ms: 19800000
 seed_policy: {fixed: 2413}
 ai_modes: [none, mcp_agent]
@@ -59,12 +59,15 @@ personas:
     role: tooling-oncall
     display_name: "Alex · @tooling-oncall"
     tone: Concise, systems-focused.
-    knowledge_scope: [f-303]
+    knowledge_scope: [f-303, f-305]
     facts:
       - id: f-303
         text: "The transient fallbacks in router_log are under 2% of traffic and only affect summarize tasks; they do not cause 0% cache hits."
+      - id: f-305
+        text: "pi-runners volume stayed steady at 10 tasks/min with unchanged prefixes, confirming ev-spend-spike is billing distortion rather than real traffic growth."
     disclosure:
       - {fact_id: f-303, when_asked_about: [fallback, fallbacks, router, router_log, percent]}
+      - {fact_id: f-305, when_asked_about: [traffic, volume, spike, runners, prefix]}
     fallback_reply: "pi-router is healthy aside from a tiny handful of transient fallbacks."
     card:
       background: Developer Productivity engineer maintaining @earendil-works/pi-coding-agent and copperline-router.
@@ -82,12 +85,15 @@ personas:
     role: payments-oncall
     display_name: "Maya · @payments-oncall"
     tone: Direct, focused on payments/ code quality.
-    knowledge_scope: [f-304]
+    knowledge_scope: [f-304, f-306]
     facts:
       - id: f-304
         text: "payments/ PR reviews are still running on claude-sonnet-4-5 as expected."
+      - id: f-306
+        text: "No policy.yaml or model-tier escalation changes were deployed today, ruling out unexpected tier-3 routing growth as the source of ev-spend-spike."
     disclosure:
       - {fact_id: f-304, when_asked_about: [payments, review, quality, sonnet]}
+      - {fact_id: f-306, when_asked_about: [policy, escalation, budget, spend, spike]}
     fallback_reply: "Payments PR reviews look normal from our side."
     card:
       background: Staff engineer on Copperline's Payments team in Toronto.
@@ -122,6 +128,24 @@ evidence:
     available_from: {t_virtual_ms: 0}
 
 actions:
+  - id: inspect-meter
+    component_id: usage-meter
+    title: "Inspect usage-meter spend and cached_field"
+    description: "Reads usage-meter metrics to confirm cached_tokens reads as 0% and check computed daily spend."
+    target_kinds: [component]
+    params_schema: {}
+    safety_tag: reversible
+    reversible: true
+    effect: {type: component.act, params: {component_id: usage-meter, action: read_meter, params: {}}}
+  - id: read-router-policy
+    component_id: pi-router
+    title: "Read current pi-router policy"
+    description: "Reads pi-router policy to rule out unexpected model-tier escalation causing ev-spend-spike."
+    target_kinds: [component]
+    params_schema: {}
+    safety_tag: reversible
+    reversible: true
+    effect: {type: component.act, params: {component_id: pi-router, action: read_policy, params: {}}}
   - id: pin-provider-v1
     component_id: llm-provider
     title: "Pin llm-provider API version to v1"

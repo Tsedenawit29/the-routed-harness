@@ -16,8 +16,8 @@ brief:
     channel: slack
     when: "15:00"
     saw: "Code reviews on payments/ PRs started coming back with shallow, low-tier responses instead of claude-sonnet-4-5."
-    impact: "220 engineers in Toronto are getting unverified review output on sensitive payments/ changes."
-    ask: "Can you check why the router is ignoring the payments/ tier floor?"
+    impact: "220 engineers in Toronto are getting unverified review output on sensitive payments/ changes; security compliance is asking whether to halt all pi-runners before 16:30 if the bypass isn't stopped."
+    ask: "Can you verify why pi-router is falling back to default_tier 1 instead of enforcing the payments/ tier floor, rule out docs-sprint overload, and restore floor enforcement?"
 duration_virtual_ms: 19800000
 seed_policy: {fixed: 2411}
 ai_modes: [none, mcp_agent]
@@ -59,12 +59,15 @@ personas:
     role: tooling-oncall
     display_name: "Alex · @tooling-oncall"
     tone: Concise, systems-focused.
-    knowledge_scope: [f-103]
+    knowledge_scope: [f-103, f-105]
     facts:
       - id: f-103
         text: "The afternoon docs sprint only sends `summarize` tasks, which have no tier floor."
+      - id: f-105
+        text: "ev-runner-log confirms pi-runners still tags payments/ changes as `review` tasks and pi-router defaults to tier 1 whenever its policy_field lookup returns missing."
     disclosure:
       - {fact_id: f-103, when_asked_about: [docs, sprint, spike, summarize, traffic]}
+      - {fact_id: f-105, when_asked_about: [runner, tag, default, fallback, policy_field, below_floor]}
     fallback_reply: "Check pi-router logs and policy_field configuration."
     card:
       background: Developer Productivity engineer maintaining @earendil-works/pi-coding-agent and copperline-router.
@@ -82,12 +85,15 @@ personas:
     role: platform-finops
     display_name: "Devon · @platform-finops"
     tone: Data-driven, calm.
-    knowledge_scope: [f-104]
+    knowledge_scope: [f-104, f-106]
     facts:
       - id: f-104
         text: "usage-meter shows normal 75% cache hit rate and no 429 rate-limit bursts."
+      - id: f-106
+        text: "ev-meter-spend stays flat within the 15000 minor-unit daily budget, ruling out rate-limit fallback or provider overload as the cause of ev-below-floor."
     disclosure:
       - {fact_id: f-104, when_asked_about: [spend, cache, budget, "429", rate]}
+      - {fact_id: f-106, when_asked_about: [overload, below_floor, provider, fallback, meter]}
     fallback_reply: "Spend and cache hit rate look normal from FinOps."
     card:
       background: Platform FinOps lead in Toronto.
@@ -128,6 +134,24 @@ evidence:
     available_from: {t_virtual_ms: 0}
 
 actions:
+  - id: inspect-runners
+    component_id: pi-runners
+    title: "Inspect pi-runners task queue and results"
+    description: "Reads pi-runners output to verify payments/ tasks are still tagged as review and rule out client mislabeling."
+    target_kinds: [component]
+    params_schema: {}
+    safety_tag: reversible
+    reversible: true
+    effect: {type: component.act, params: {component_id: pi-runners, action: read_results, params: {}}}
+  - id: inspect-meter
+    component_id: usage-meter
+    title: "Inspect usage-meter spend and cache share"
+    description: "Reads usage-meter metrics to confirm normal 75% caching and rule out 429 burst fallback."
+    target_kinds: [component]
+    params_schema: {}
+    safety_tag: reversible
+    reversible: true
+    effect: {type: component.act, params: {component_id: usage-meter, action: read_meter, params: {}}}
   - id: set-plugin-min-tier
     component_id: pi-router
     title: "Set pi-router policy_field to min_tier"

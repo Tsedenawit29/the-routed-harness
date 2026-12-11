@@ -22,7 +22,17 @@ oracle_trajectory:
     args: {}
   - tool: read_evidence
     args:
+      evidence_id: ev-runner-prefix
+  - tool: read_evidence
+    args:
+      evidence_id: ev-cache-hit-rate
+  - tool: read_evidence
+    args:
       evidence_id: ev-flag-log
+  - tool: cite
+    args:
+      finding_id: finding-1
+      evidence_id: ev-cache-hit-rate
   - tool: cite
     args:
       finding_id: finding-1
@@ -32,11 +42,19 @@ oracle_trajectory:
       finding_id: finding-1
       component_id: router-flags
       mechanism: stale_cache
-      summary: Feature flag service cache refresh disabled causing stale rollout state
+      summary: Feature flag service cache refresh stalled leaving prompt-prefix-v2 rollout stale while runner prefixes stayed unchanged
   - tool: set_confidence
     args:
       finding_id: finding-1
       p_bp: 8500
+  - tool: execute_action
+    args:
+      action_id: inspect-runners
+      params: {}
+  - tool: execute_action
+    args:
+      action_id: inspect-meter
+      params: {}
   - tool: execute_action
     args:
       action_id: read-router-policy
@@ -47,4 +65,3 @@ oracle_trajectory:
       params: {}
   - tool: end_run
     args: {}
-# recheck-2

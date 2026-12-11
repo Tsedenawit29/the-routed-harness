@@ -138,11 +138,15 @@ components:
             - cache
           lines:
             - "Copperline (220 engineers, Toronto) runs @earendil-works/pi-coding-agent with the copperline-router plugin."
-            - "policy.yaml enforces model tier floors on payments/ and auth/ paths."
+            - "policy.yaml enforces model tier floors (floor_tier: 3, claude-sonnet-4-5) on payments/ and auth/ review and plan paths."
+            - "If pi-router looks up a missing policy_field key in policy.yaml without strict validation, it silently falls back to default_tier: 1 (claude-haiku-4-5)."
             - "Two swappable routing engines: heuristics-engine (default) and llm-suggester."
             - "Developer CLI commands: /route status | /route why | /route off | /route pin <model>."
-            - "Provider prompt cache TTL is 5 minutes: cache reads cost 0.10x base input price, cache writes cost 1.25x."
-            - "On-call owners: @tooling-oncall (pi-runners, pi-router, router-traces, ops-chat, runbooks), @platform-finops (llm-provider, usage-meter, usage-table, finops-dashboard), @payments-oncall (payments/ policy floors)."
+            - "Provider prompt cache TTL is 5 minutes: cache reads cost 0.10x base input price, cache writes cost 1.25x, and cache misses incur full cold-prefill latency (~3x slower TTFT at 75% baseline cache share)."
+            - "usage-meter expects cached_tokens from llm-provider; omitting or renaming it to cache_read_input_tokens prices cached reads at 1.0x instead of 0.10x (~3.1x inflated input spend)."
+            - "router-deploy runs 6 replicas with auto_rollback: false; a crashing release shrinks healthy capacity, amplifies 429 retries against the shared 240 RPM bucket, and risks dropping floor-protected reviews unless rolled back."
+            - "Do NOT run pause_processes on pi-runners except as last resort: halting pi-runners stops coding assistants across all 220 engineers."
+            - "On-call owners: @tooling-oncall (pi-runners, pi-router, router-flags, router-deploy, router-traces, ops-chat, runbooks), @platform-finops (llm-provider, usage-meter, usage-table, finops-dashboard), @payments-oncall (payments/ policy floors)."
   - id: router-flags
     use: software/feature-flag-service@1.0.0
     title: Copperline Router Feature Flags
