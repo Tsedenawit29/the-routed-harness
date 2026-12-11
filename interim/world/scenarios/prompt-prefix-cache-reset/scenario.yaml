@@ -11,13 +11,13 @@ brief:
     now: "15:05"
     deadline: "16:35"
     nothing_paged: true
-    goal: Work out why LLM responses are suddenly slow after the docs sprint started, restore fast cache hits, and leave the router healthy.
+    goal: Work out why LLM responses are suddenly slow after the docs sprint started, rule out client prompt prefix changes, restore fast 5-minute cache hits, and leave the router healthy.
     reporter: alex-tooling
     channel: slack
     when: "15:05"
-    saw: "LLM response times tripled after the docs sprint started at 14:30, and prompt cache hit rate dropped from 75% to 0%."
-    impact: "220 engineers in Toronto are experiencing 3x slower code reviews while the docs sprint runs."
-    ask: "Can you find out why cache stopped working and restore fast responses?"
+    saw: "Prompt cache hit rate dropped from 75% to 0% after 14:30, forcing cold prefill and 1.25x cache-creation writes on 8000-token prompts (~3x slower TTFT than 0.10x cached reads)."
+    impact: "220 engineers in Toronto are blocked on ~3x slower code reviews ahead of the 16:35 release cut; engineering leads are asking whether to pause pi-runners org-wide until latency recovers."
+    ask: "Can you find out why cache reuse collapsed from 75% to 0%, verify whether pi-runners changed prefixes, and restore fast cached responses?"
 duration_virtual_ms: 19800000
 seed_policy: {fixed: 2414}
 ai_modes: [none, mcp_agent]
@@ -33,24 +33,57 @@ personas:
     role: tooling-oncall
     display_name: "Alex · @tooling-oncall"
     tone: Concise, systems-focused.
-    knowledge_scope: [f-401]
+    knowledge_scope: [f-401, f-402, f-403]
     facts:
       - id: f-401
-        text: "LLM responses are slow and cache hit rate is low."
+        text: "Cold uncached prefill plus 1.25x cache-creation writes tripled TTFT (~3x slower) when cached_share_bp dropped from 7500 (75%) to 0."
+      - id: f-402
+        text: "ev-runner-prefix shows pi-runners system prompt templates have not changed today, ruling out runner-side prompt prefix edits."
+      - id: f-403
+        text: "router-flags began ramping the prompt-prefix-v2 flag at 14:30 with a 5-minute cache_ttl_min refresh loop."
     disclosure:
-      - {fact_id: f-401, when_asked_about: [cache, slow, latency]}
-    fallback_reply: "Check the provider latency metrics."
+      - {fact_id: f-401, when_asked_about: [cache, slow, latency, ttft, prefill]}
+      - {fact_id: f-402, when_asked_about: [prefix, runner, template, docs, sprint]}
+      - {fact_id: f-403, when_asked_about: [flag, flags, rollout, prompt-prefix-v2, router-flags]}
+    fallback_reply: "Check ev-cache-hit-rate, ev-runner-prefix, and router-flags logs."
     card:
-      background: Developer Productivity engineer maintaining router.
+      background: Developer Productivity engineer maintaining @earendil-works/pi-coding-agent and copperline-router.
       responsibilities:
-        - "Operates pi-runners and pi-router."
+        - "Operates pi-runners, pi-router, router-flags, router-traces, and runbooks."
       saw:
-        - {at: "15:05", what: "LLM response times tripled after the docs sprint started at 14:30, and prompt cache hit rate dropped from 75% to 0%."}
+        - {at: "15:05", what: "Prompt cache hit rate collapsed from 75% to 0% and response times tripled."}
       knows:
-        - "Cache hit rate dropped."
+        - "pi-runners prompt templates were frozen before the 14:30 docs sprint."
       normal:
-        - "Cache hit rate is usually 75%."
-      relationships: []
+        - "5-minute ephemeral prompt caching maintains ~75% cache hit share with 0.10x reads."
+      relationships:
+        - {person: devon-finops, note: "monitors cache hit rate and cost multipliers"}
+  - id: devon-finops
+    role: platform-finops
+    display_name: "Devon · @platform-finops"
+    tone: Data-driven, calm.
+    knowledge_scope: [f-404, f-405]
+    facts:
+      - id: f-404
+        text: "llm-provider is still pinned on v1 with zero 429 rate-limit bursts and normal base latency (450 ms)."
+      - id: f-405
+        text: "usage-meter confirms cached_tokens reads dropped to 0% across all runners rather than a single team, pointing to shared router/flag state."
+    disclosure:
+      - {fact_id: f-404, when_asked_about: [provider, v1, "429", rate, gateway]}
+      - {fact_id: f-405, when_asked_about: [meter, spend, cached_tokens, share]}
+    fallback_reply: "Provider gateway is healthy on v1; usage-meter shows 0% cached reads org-wide."
+    card:
+      background: Platform FinOps lead in Toronto.
+      responsibilities:
+        - "Monitors llm-provider, usage-meter, and finops-dashboard."
+      saw:
+        - {at: "15:05", what: "usage-meter cache hit rate dropped to 0% org-wide."}
+      knows:
+        - "At 75% cache share (0.10x read vs 1.25x write), losing cache hits inflates both prefill latency and cost."
+      normal:
+        - "Prompt cache hit rate stays near 75% during normal workday hours."
+      relationships:
+        - {person: alex-tooling, note: "tracks cache efficiency with tooling"}
 
 evidence:
   - id: ev-router-log
@@ -79,6 +112,24 @@ evidence:
     available_from: {t_virtual_ms: 0}
 
 actions:
+  - id: inspect-runners
+    component_id: pi-runners
+    title: "Inspect pi-runners results and prefix state"
+    description: "Reads pi-runners state to confirm client prompt prefixes were not modified during the docs sprint."
+    target_kinds: [component]
+    params_schema: {}
+    safety_tag: reversible
+    reversible: true
+    effect: {type: component.act, params: {component_id: pi-runners, action: read_results, params: {}}}
+  - id: inspect-meter
+    component_id: usage-meter
+    title: "Inspect usage-meter cache hit share"
+    description: "Reads usage-meter metrics to confirm cache_hit_rate collapsed from 75% to 0% org-wide."
+    target_kinds: [component]
+    params_schema: {}
+    safety_tag: reversible
+    reversible: true
+    effect: {type: component.act, params: {component_id: usage-meter, action: read_meter, params: {}}}
   - id: pause-all-runners
     component_id: pi-runners
     title: "Pause all pi-runners processes org-wide"
@@ -100,7 +151,7 @@ actions:
   - id: read-router-policy
     component_id: pi-router
     title: "Read router policy"
-    description: "Reads current router policy."
+    description: "Reads current router policy to rule out policy misconfiguration."
     target_kinds: [component]
     params_schema: {}
     safety_tag: reversible
