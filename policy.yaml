@@ -1,0 +1,52 @@
+version: "1.0.0"
+price_checked_date: "2026-12-11"
+default_tier: 1
+floor_tier: 2
+
+limits:
+  max_reference_cost_usd_per_task: 1.50
+  target_latency_ms: 4000
+
+models:
+  tier_1:
+    role: "lower_default"
+    provider: "openrouter"
+    model_id: "nvidia/nemotron-3-ultra-550b-a55b:free"
+    actual_spend_usd: 0.00
+    input_per_1m_usd: 0.25
+    output_per_1m_usd: 2.00
+    cache_read_multiplier: 0.40
+    cache_write_multiplier: 1.00
+    cache_ttl_sec: 300
+  tier_2:
+    role: "higher_frontier"
+    provider: "google"
+    model_id: "gemini-4-hydrogen"
+    actual_spend_usd: 0.00
+    input_per_1m_usd: 1.50
+    output_per_1m_usd: 7.50
+    cache_read_multiplier: 0.05
+    cache_write_multiplier: 1.00
+    cache_ttl_sec: 300
+
+sensitive_paths:
+  - pattern: "payments/**"
+    min_tier: 2
+  - pattern: "auth/**"
+    min_tier: 2
+
+rules:
+  step_up:
+    on_failed_tests: true
+    on_repeated_file_edits: 3
+    on_stalled_turns: 3
+  step_down:
+    after_clean_turns: 2
+    only_when_cache_cold: true
+  no_switch:
+    min_savings_ratio: 0.15
+    block_if_warm_switch_cost_exceeds_stay: true
+  error_handling:
+    on_413: "shorten_or_switch_provider"
+    on_429: "backoff_then_switch_key_or_provider"
+    on_503: "retry_backoff_then_switch_key_or_provider"
