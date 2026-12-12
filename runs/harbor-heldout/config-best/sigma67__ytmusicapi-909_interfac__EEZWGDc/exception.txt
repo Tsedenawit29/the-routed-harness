@@ -1,0 +1,68 @@
+Traceback (most recent call last):
+  File "/home/tsedenawit/.local/share/uv/python/cpython-3.12.16-linux-x86_64-gnu/lib/python3.12/asyncio/tasks.py", line 520, in wait_for
+    return await fut
+           ^^^^^^^^^
+  File "/home/tsedenawit/.local/share/uv/tools/harbor/lib/python3.12/site-packages/harbor/agents/installed/base.py", line 1196, in setup
+    await self.install(environment)
+  File "/home/tsedenawit/Documents/projects/personal/the-routed-harness/harbor_adapter/copperline_pi.py", line 37, in install
+    await super().install(environment)
+  File "/home/tsedenawit/.local/share/uv/tools/harbor/lib/python3.12/site-packages/harbor/agents/installed/pi.py", line 273, in install
+    await self.exec_as_agent(
+  File "/home/tsedenawit/Documents/projects/personal/the-routed-harness/harbor_adapter/copperline_pi.py", line 107, in exec_as_agent
+    return await super().exec_as_agent(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/tsedenawit/.local/share/uv/tools/harbor/lib/python3.12/site-packages/harbor/agents/installed/base.py", line 1126, in exec_as_agent
+    return await self._exec(
+           ^^^^^^^^^^^^^^^^^
+  File "/home/tsedenawit/.local/share/uv/tools/harbor/lib/python3.12/site-packages/harbor/agents/installed/base.py", line 1077, in _exec
+    result = await environment.exec(
+             ^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/tsedenawit/.local/share/uv/tools/harbor/lib/python3.12/site-packages/harbor/environments/docker/docker.py", line 1407, in exec
+    return await self._compose_exec(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/tsedenawit/.local/share/uv/tools/harbor/lib/python3.12/site-packages/harbor/environments/docker/docker.py", line 1484, in _compose_exec
+    return await self._run_docker_compose_command(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/tsedenawit/.local/share/uv/tools/harbor/lib/python3.12/site-packages/harbor/environments/docker/docker.py", line 801, in _run_docker_compose_command
+    result = await self._collect_buffered_output(
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/tsedenawit/.local/share/uv/tools/harbor/lib/python3.12/site-packages/harbor/environments/docker/docker.py", line 831, in _collect_buffered_output
+    stdout_bytes, stderr_bytes = await process.communicate(input=stdin_data)
+                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/tsedenawit/.local/share/uv/python/cpython-3.12.16-linux-x86_64-gnu/lib/python3.12/asyncio/subprocess.py", line 201, in communicate
+    stdin, stdout, stderr = await tasks.gather(stdin, stdout, stderr)
+                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/tsedenawit/.local/share/uv/python/cpython-3.12.16-linux-x86_64-gnu/lib/python3.12/asyncio/subprocess.py", line 181, in _read_stream
+    output = await stream.read()
+             ^^^^^^^^^^^^^^^^^^^
+  File "/home/tsedenawit/.local/share/uv/python/cpython-3.12.16-linux-x86_64-gnu/lib/python3.12/asyncio/streams.py", line 706, in read
+    block = await self.read(self._limit)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/tsedenawit/.local/share/uv/python/cpython-3.12.16-linux-x86_64-gnu/lib/python3.12/asyncio/streams.py", line 713, in read
+    await self._wait_for_data('read')
+  File "/home/tsedenawit/.local/share/uv/python/cpython-3.12.16-linux-x86_64-gnu/lib/python3.12/asyncio/streams.py", line 545, in _wait_for_data
+    await self._waiter
+asyncio.exceptions.CancelledError
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "/home/tsedenawit/.local/share/uv/tools/harbor/lib/python3.12/site-packages/harbor/trial/trial.py", line 1931, in _setup_agent
+    await asyncio.wait_for(
+  File "/home/tsedenawit/.local/share/uv/python/cpython-3.12.16-linux-x86_64-gnu/lib/python3.12/asyncio/tasks.py", line 519, in wait_for
+    async with timeouts.timeout(timeout):
+               ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/tsedenawit/.local/share/uv/python/cpython-3.12.16-linux-x86_64-gnu/lib/python3.12/asyncio/timeouts.py", line 115, in __aexit__
+    raise TimeoutError from exc_val
+TimeoutError
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "/home/tsedenawit/.local/share/uv/tools/harbor/lib/python3.12/site-packages/harbor/trial/trial.py", line 614, in run
+    await self._prepare()
+  File "/home/tsedenawit/.local/share/uv/tools/harbor/lib/python3.12/site-packages/harbor/trial/trial.py", line 664, in _prepare
+    await self._setup_agent()
+  File "/home/tsedenawit/.local/share/uv/tools/harbor/lib/python3.12/site-packages/harbor/trial/trial.py", line 1936, in _setup_agent
+    raise AgentSetupTimeoutError(
+harbor.trial.errors.AgentSetupTimeoutError: Agent setup timed out after 360.0 seconds

@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Copperline Harbor Evaluation & Trace Viewer</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --blue: #38bdf8;
+      --green: #34d399;
+      --amber: #fbbf24;
+      --rose: #fb7185;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 28px;
+      background: var(--bg);
+      color: var(--text);
+      font-family: system-ui, -apple-system, sans-serif;
+      line-height: 1.5;
+    }
+    .wrap { max-width: 1140px; margin: 0 auto; }
+    h1 { margin: 0 0 6px; font-size: 26px; }
+    .sub { color: var(--muted); font-size: 14px; margin-bottom: 24px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; margin-bottom: 24px; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px;
+    }
+    .card.win { border-color: var(--green); }
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      background: #0f172a;
+    }
+    .stat { font-size: 28px; font-weight: 700; margin: 8px 0 4px; }
+    .tabs { display: flex; gap: 8px; margin-bottom: 14px; flex-wrap: wrap; }
+    button {
+      background: var(--card);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 14px;
+      cursor: pointer;
+      font-weight: 600;
+    }
+    button.active { border-color: var(--blue); color: var(--blue); }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--border); }
+    th { color: var(--muted); font-weight: 600; }
+    .pass { color: var(--green); font-weight: 700; }
+    .fail { color: var(--rose); }
+    .mono { font-family: ui-monospace, SFMono-Regular, monospace; font-size: 12px; }
+    .bar-track { height: 10px; background: #0f172a; border-radius: 999px; overflow: hidden; margin-top: 6px; }
+    .bar-fill { height: 100%; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>Copperline Pi Router — Harbor Held-Out Dashboard</h1>
+    <div class="sub">
+      Dataset: <span class="mono">swe-rebench/swe-rebench-leaderboard</span> (5 tasks from <span class="mono">HELDOUT.md</span>) · Harbor <span class="mono">0.28.0</span> · Pi <span class="mono">@earendil-works/pi-coding-agent@1.9.1</span> · Actual Spend: <strong>$0.00</strong>
+    </div>
+
+    <div class="grid">
+      <div class="card">
+        <span class="badge" style="color:var(--blue)">Config A · Pinned Tier 2</span>
+        <div class="stat">0 / 5 Passed</div>
+        <div class="mono">google/gemini-4-hydrogen</div>
+        <p class="sub" style="margin:10px 0 6px">Ref cost: <strong>$0.2226</strong> · Cache hit: <strong>60.33%</strong> · Median call: <strong>3,992 ms</strong> · Switches: <strong>0</strong></p>
+        <div class="bar-track"><div class="bar-fill" style="width:60.33%;background:var(--blue)"></div></div>
+      </div>
+
+      <div class="card win">
+        <span class="badge" style="color:var(--green)">Config B · Pinned Tier 1 (Best Result)</span>
+        <div class="stat" style="color:var(--green)">1 / 5 Passed</div>
+        <div class="mono">openrouter/nvidia/nemotron-3-ultra-550b-a55b:free</div>
+        <p class="sub" style="margin:10px 0 6px">Ref cost/pass: <strong>$0.2780</strong> · Cache hit: <strong>90.08%</strong> · Median call: <strong>4,919 ms</strong> · Switches: <strong>0</strong></p>
+        <div class="bar-track"><div class="bar-fill" style="width:90.08%;background:var(--green)"></div></div>
+      </div>
+
+      <div class="card">
+        <span class="badge" style="color:var(--amber)">Config Best · CopperlinePi (heuristic)</span>
+        <div class="stat">0 / 5 Passed</div>
+        <div class="mono">harbor_adapter.copperline_pi:CopperlinePi</div>
+        <p class="sub" style="margin:10px 0 6px">Ref cost: <strong>$0.8636</strong> · Cache hit: <strong>30.94%</strong> · Median call: <strong>5,632 ms</strong> · Switches: <strong>3</strong></p>
+        <div class="bar-track"><div class="bar-fill" style="width:30.94%;background:var(--amber)"></div></div>
+      </div>
+    </div>
+
+    <div class="tabs">
+      <button class="active" onclick="showTab('all', this)">Per-Task Matrix</button>
+      <button onclick="showTab('best', this)">Config Best Routing &amp; Trace Summary</button>
+      <button onclick="showTab('brier', this)">Predictions &amp; Brier Score (0.0825)</button>
+    </div>
+
+    <div id="tab-all" class="card">
+      <table>
+        <thead>
+          <tr>
+            <th>Held-Out Task ID</th>
+            <th>Config A</th>
+            <th>Config B</th>
+            <th>Config Best</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="mono">copier-org__copier-2646</td>
+            <td>0.0 · 110.9k in · $0.0929</td>
+            <td>0.0 · 70.5k in · $0.0167</td>
+            <td>0.0 · 733.6k in · $0.8339 · 1 switch (T1→T2 @t4)</td>
+          </tr>
+          <tr>
+            <td class="mono">olofk__fusesoc-776_interface</td>
+            <td>0.0 · 118.0k in · $0.0840</td>
+            <td class="pass">1.0 PASS · 2.07M in · $0.2613</td>
+            <td>0.0 · 23.6k in · $0.0266 · 1 switch (T1→T2 @t4)</td>
+          </tr>
+          <tr>
+            <td class="mono">pyinfra-dev__pyinfra-1679_interface</td>
+            <td>0.0 · 49.0k in · $0.0386</td>
+            <td>0.0 · 0 tok (429 50/day)</td>
+            <td>0.0 · 9.9k in · $0.0031 · 1 switch (T1→T2 @t4)</td>
+          </tr>
+          <tr>
+            <td class="mono">nesquena__hermes-webui-330_interface</td>
+            <td>0.0 · 2.1k in · $0.0036</td>
+            <td>0.0 · 0 tok (429 50/day)</td>
+            <td class="fail">Exception (nvm install curl failure)</td>
+          </tr>
+          <tr>
+            <td class="mono">sigma67__ytmusicapi-909_interface</td>
+            <td>0.0 · 2.0k in · $0.0036</td>
+            <td>0.0 · 0 tok (429 50/day)</td>
+            <td class="fail">Exception (AgentSetupTimeoutError)</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div id="tab-best" class="card" style="display:none">
+      <p>Every task that reached execution in <strong>Config Best</strong> wrote a verified <span class="mono">copperline-traces/*.jsonl</span> trace matching Harbor <span class="mono">result.json</span> token counts 1:1 (<span class="mono">providerFormat: "pi-ai"</span>):</p>
+      <ul>
+        <li><strong>copier-org__copier-2646</strong>: Turns 1–3 on <span class="mono">nvidia/nemotron-3-ultra-550b-a55b:free</span> (<span class="mono">9,651</span> in, <span class="mono">299</span> out); Turn 4 escalated via <span class="mono">signal_step_up</span> to <span class="mono">gemini-4-hydrogen</span> and ran 21 Tier-2 turns (<span class="mono">723,901</span> in, <span class="mono">237,338</span> cached, <span class="mono">11,093</span> out). Handled both <span class="mono">503</span> (<span class="mono">retry_with_backoff</span>) and <span class="mono">429</span> (<span class="mono">backoff_and_rotate_key</span>).</li>
+        <li><strong>olofk__fusesoc-776_interface</strong>: Turns 1–3 on Tier 1 (<span class="mono">9,705</span> in); Turn 4 switched to Tier 2 (<span class="mono">13,859</span> in); Turn 6 rotated <span class="mono">google:primary → google:backup_1</span> on <span class="mono">429</span> before Pi halted (<span class="mono">willRetry: false</span>).</li>
+        <li><strong>pyinfra-dev__pyinfra-1679_interface</strong>: Turns 1–3 on Tier 1 (<span class="mono">9,931</span> in); Turn 4 escalated to Tier 2 and hit Google's exhausted <span class="mono">20 RPD</span> quota.</li>
+      </ul>
+    </div>
+
+    <div id="tab-brier" class="card" style="display:none">
+      <p>Interim scenario predictions (<span class="mono">PREDICTIONS.md</span>) scored against observed Week 1 plugin &amp; Harbor runs: <strong>Brier score = 0.0825</strong></p>
+      <table>
+        <thead><tr><th>Scenario</th><th>Predicted p</th><th>Observed y</th><th>Squared Error</th><th>Evidence</th></tr></thead>
+        <tbody>
+          <tr><td class="mono">policy-schema-drift</td><td>0.15</td><td>0</td><td>0.0225</td><td>Fail-closed YAML validator enforced; zero floor drift.</td></tr>
+          <tr><td class="mono">prompt-prefix-cache-reset</td><td>0.65</td><td>1</td><td>0.1225</td><td>Turn-4 cross-provider switches dropped cache hit rate to 30.94% and required Gemini thought_signature sanitization.</td></tr>
+          <tr><td class="mono">provider-usage-schema-change</td><td>0.35</td><td>0</td><td>0.1225</td><td><span class="mono">pi-ai</span> usage normalization matched Harbor <span class="mono">result.json</span> 1:1.</td></tr>
+          <tr><td class="mono">rate-limit-fallback-bypass</td><td>0.25</td><td>0</td><td>0.0625</td><td>Many <span class="mono">429</span> bursts observed, but zero policy floor bypasses occurred.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <script>
+    function showTab(name, btn) {
+      document.querySelectorAll('.tabs button').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      document.getElementById('tab-all').style.display = name === 'all' ? 'block' : 'none';
+      document.getElementById('tab-best').style.display = name === 'best' ? 'block' : 'none';
+      document.getElementById('tab-brier').style.display = name === 'brier' ? 'block' : 'none';
+    }
+  </script>
+</body>
+</html>

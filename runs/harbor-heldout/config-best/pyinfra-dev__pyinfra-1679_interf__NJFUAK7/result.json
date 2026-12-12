@@ -1,0 +1,146 @@
+{
+    "schema_version": 1,
+    "id": "48925156-08dd-4106-9f8f-dd8d0bdfafa7",
+    "task_name": "swe-rebench/pyinfra-dev__pyinfra-1679_interface",
+    "trial_name": "pyinfra-dev__pyinfra-1679_interf__NJFUAK7",
+    "trial_uri": "file:///home/tsedenawit/Documents/projects/personal/the-routed-harness/runs/harbor-heldout/config-best/pyinfra-dev__pyinfra-1679_interf__NJFUAK7",
+    "task_id": {
+        "org": "swe-rebench",
+        "name": "pyinfra-dev__pyinfra-1679_interface",
+        "ref": "sha256:dca297528ebd09ef6ba00a5215a28dcc3d4721c93406a7d558ac5e58deefbe98"
+    },
+    "source": "swe-rebench/swe-rebench-leaderboard",
+    "task_checksum": "2a4a48d37133860ecbd3d6c907d526b0f308b73a72bfee561407ba170ecf6241",
+    "config": {
+        "schema_version": 1,
+        "task": {
+            "path": null,
+            "git_url": null,
+            "git_commit_id": null,
+            "name": "swe-rebench/pyinfra-dev__pyinfra-1679_interface",
+            "ref": "sha256:dca297528ebd09ef6ba00a5215a28dcc3d4721c93406a7d558ac5e58deefbe98",
+            "overwrite": false,
+            "download_dir": null,
+            "source": "swe-rebench/swe-rebench-leaderboard"
+        },
+        "trial_name": "pyinfra-dev__pyinfra-1679_interf__NJFUAK7",
+        "trials_dir": "runs/harbor-heldout/config-best",
+        "install_only": false,
+        "timeout_multiplier": 1.0,
+        "agent_timeout_multiplier": null,
+        "verifier_timeout_multiplier": null,
+        "agent_setup_timeout_multiplier": null,
+        "environment_build_timeout_multiplier": 3.0,
+        "agent": {
+            "name": "harbor_adapter.copperline_pi:CopperlinePi",
+            "import_path": null,
+            "model_name": "openrouter/nvidia/nemotron-3-ultra-550b-a55b:free",
+            "base_url": null,
+            "model_api_key_name": null,
+            "model_api_format": null,
+            "skip_model_parsing": false,
+            "n_concurrent": null,
+            "concurrency_group": null,
+            "skills": [],
+            "override_timeout_sec": null,
+            "override_setup_timeout_sec": null,
+            "max_timeout_sec": null,
+            "resume_trajectory": false,
+            "load_trajectory": null,
+            "extra_allowed_hosts": [],
+            "kwargs": {
+                "version": "1.9.1",
+                "engine": "heuristic"
+            },
+            "mcp_servers": []
+        },
+        "user_agent": null,
+        "environment": {
+            "type": "docker",
+            "import_path": null,
+            "force_build": false,
+            "delete": true,
+            "stream": false,
+            "record": false,
+            "cpu_enforcement_policy": "auto",
+            "memory_enforcement_policy": "auto",
+            "override_cpus": null,
+            "override_memory_mb": null,
+            "override_storage_mb": null,
+            "override_gpus": null,
+            "override_tpu": null,
+            "mounts": null,
+            "extra_docker_compose": [],
+            "kwargs": {},
+            "extra_allowed_hosts": []
+        },
+        "verifier": {
+            "override_timeout_sec": null,
+            "max_timeout_sec": null,
+            "disable": false
+        },
+        "override_error_policy": {},
+        "artifacts": [],
+        "extra_instruction_paths": [],
+        "extra_instructions": [],
+        "job_id": "0aa14671-98b3-4594-b5fa-d61ec46fbba0",
+        "source_trial": null
+    },
+    "agent_info": {
+        "name": "copperline-pi",
+        "version": "1.9.1",
+        "model_info": {
+            "name": "nvidia/nemotron-3-ultra-550b-a55b:free",
+            "provider": "openrouter"
+        }
+    },
+    "agent_result": {
+        "n_input_tokens": 9931,
+        "n_cache_tokens": 0,
+        "n_output_tokens": 333,
+        "cost_usd": null,
+        "model_usage": {
+            "openrouter/nvidia/nemotron-3-ultra-550b-a55b:free": {
+                "n_input_tokens": 9931,
+                "n_cache_tokens": 0,
+                "n_output_tokens": 333,
+                "cost_usd": null
+            },
+            "google/gemini-4-hydrogen": {
+                "n_input_tokens": 0,
+                "n_cache_tokens": 0,
+                "n_output_tokens": 0,
+                "cost_usd": null
+            }
+        },
+        "rollout_details": null,
+        "metadata": null
+    },
+    "verifier_result": {
+        "rewards": {
+            "reward": 0.0
+        }
+    },
+    "verifier_environment_mode": "shared",
+    "exception_info": null,
+    "started_at": "2026-12-12T16:55:32.541728Z",
+    "finished_at": "2026-12-12T16:58:43.998361Z",
+    "environment_setup": {
+        "started_at": "2026-12-12T16:55:32.554767Z",
+        "finished_at": "2026-12-12T16:55:38.035563Z"
+    },
+    "agent_setup": {
+        "started_at": "2026-12-12T16:55:38.035652Z",
+        "finished_at": "2026-12-12T16:58:08.649872Z"
+    },
+    "agent_execution": {
+        "started_at": "2026-12-12T16:58:08.652845Z",
+        "finished_at": "2026-12-12T16:58:25.197001Z"
+    },
+    "verifier": {
+        "started_at": "2026-12-12T16:58:25.965693Z",
+        "finished_at": "2026-12-12T16:58:30.194156Z"
+    },
+    "step_results": null,
+    "reward_valid": true
+}
