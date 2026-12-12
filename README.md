@@ -39,17 +39,24 @@ Designed for Copperline's 220-engineer organization, `copperline-pi-router` deci
 ```text
 ├── README.md                        # Overview, architecture diagram, setup, and provenance
 ├── POLICY.md                        # 1:1 human-readable specification matching policy.yaml & code
-├── PREDICTIONS.md                   # Frozen pre-evaluation failure probabilities (Brier-scored later)
+├── PREDICTIONS.md                   # Frozen interim scenario probabilities + pre-run Harbor predictions
+├── HELDOUT.md                       # Unchanged 5 held-out SWE-rebench task IDs
+├── RESULTS.md                       # Held-out Harbor evaluation metrics & Config A/B/Best comparison
+├── FAILURES.md                      # Observed failures & Brier score (0.0825) against PREDICTIONS.md
 ├── policy.yaml                      # Versioned fail-closed routing policy (v1.0.0)
 ├── Dockerfile.pi                    # Isolated container pinning @earendil-works/pi-coding-agent@1.9.1
 ├── .env.example                     # Safe template for GEMINI_API_KEY & OPENROUTER_API_KEY
 ├── package.json                     # Typecheck & test scripts (Node 22 + strict TypeScript)
 ├── tsconfig.json                    # Strict NodeNext TypeScript configuration
-├── docs/                            # Technical documentation, references & diagram assets
+├── docs/                            # Technical documentation, UI dashboard & diagram assets
 │   ├── ARCHITECTURE.md              # 4-stage pipeline, Level 1 vs Level 2 context, and cache math
 │   ├── REFERENCES.md                # Provider price sheets, Pi docs, SWE-rebench & research papers
+│   ├── dashboard.html               # Standalone interactive held-out evaluation & trace UI
 │   └── assets/
-│       └── router-architecture.svg  # Vector architecture diagram of copperline-pi-router
+│       ├── router-architecture.svg  # Vector architecture diagram of copperline-pi-router
+│       └── eval-results.svg         # Harbor held-out Config A / B / Best comparison chart
+├── harbor_adapter/                  # Custom Harbor 0.28.0 Pi adapter loading extensions/router.ts
+│   └── copperline_pi.py             # CopperlinePi (subclasses Harbor Pi, exports copperline-traces)
 ├── extensions/                      # Pi ExtensionAPI entrypoints
 │   ├── router.ts                    # Main router extension (`pi -e ./extensions/router.ts`)
 │   └── setmodel-probe.ts            # Probe verifying `pi.setModel()` takes effect on next LLM call
@@ -73,7 +80,8 @@ Designed for Copperline's 220-engineer organization, `copperline-pi-router` deci
 │   ├── step3.test.ts                # Full multi-turn Pi ExtensionAPI, compaction & /route tests
 │   └── step4.test.ts                # POLICY.md 1:1 parity, Dockerfile checks, ceiling & latency tests
 ├── scripts/
-│   └── verify-docker.sh             # Builds Dockerfile.pi & verifies live `pi.setModel()` in Docker
+│   ├── verify-docker.sh             # Builds Dockerfile.pi & verifies live `pi.setModel()` in Docker
+│   └── harbor-heldout.sh            # Runs Config A, B, and Best on HELDOUT.md via Harbor 0.28.0
 ├── interim/                         # Week 1 Interim: admitted Sim Hours world, 4 scenarios & SOURCES.md
 ├── runs/                            # Verification & Harbor run artifacts
 └── traces/                          # Per-session JSONL routing decision records
@@ -116,9 +124,21 @@ docker run --rm -it \
 
 ---
 
+## Harbor SWE-rebench Evaluation (`RESULTS.md`)
+
+Evaluated on the 5 shared tasks in [HELDOUT.md](HELDOUT.md) (`swe-rebench/swe-rebench-leaderboard`) using **Harbor `0.28.0`**, `--env docker`, `--n-concurrent 1`, and [`scripts/harbor-heldout.sh`](scripts/harbor-heldout.sh):
+- **Configs A & B:** Built-in `harbor.agents.installed.pi:Pi` (`version=1.9.1`).
+- **Config Best:** Custom adapter [`harbor_adapter.copperline_pi:CopperlinePi`](harbor_adapter/copperline_pi.py), loading `extensions/router.ts` (`heuristic` engine) and recording traces such as [`runs/harbor-heldout/config-best/copier-org__copier-2646__3MirQ6k/agent/copperline-traces/session-2026-12-12T16-40-32-210Z.jsonl`](runs/harbor-heldout/config-best/copier-org__copier-2646__3MirQ6k/agent/copperline-traces/session-2026-12-12T16-40-32-210Z.jsonl).
+- **Outcome:** Config B won (`1/5` passed, `90.08%` cache hit, `$0.2780` ref cost, `$0.00` actual spend) over Config A (`0/5`, hit Gemini `5 RPM`/`20 RPD`) and Config Best (`0/5`, `30.94%` cache hit after early Turn-4 escalations burned Gemini `20 RPD` quota). Full metrics and Brier score (`0.0825`) are in [RESULTS.md](RESULTS.md) and [FAILURES.md](FAILURES.md).
+- **Visual UI:** Open [`docs/dashboard.html`](docs/dashboard.html) in a browser or run `harbor view runs/harbor-heldout` to inspect trials interactively.
+
+![Harbor Held-Out Evaluation Chart](docs/assets/eval-results.svg)
+
+---
+
 ## Pinned Platform & Third-Party Provenance
 
-- **Pinned Host Agent:** `@earendil-works/pi-coding-agent@1.9.1` (MIT License) inside `node:22-slim` ([Dockerfile.pi](Dockerfile.pi)).
+- **Pinned Host Agent & Evaluator:** `@earendil-works/pi-coding-agent@1.9.1` (MIT License) inside `node:22-slim` ([Dockerfile.pi](Dockerfile.pi)), evaluated with **Harbor `0.28.0`** via `Pi` and [`harbor_adapter.copperline_pi:CopperlinePi`](harbor_adapter/copperline_pi.py).
 - **Decision Engines (No Jev Used):** Jev was not used in this project. Both `HeuristicEngine` ([src/engines/heuristic.ts](src/engines/heuristic.ts)) and `ScoredEngine` ([src/engines/scored.ts](src/engines/scored.ts)) are original zero-cost engines authored in this repository.
 - **Reference Inspiration (`pi-jev-router`, MIT License):** Reviewed only for Pi `ExtensionAPI` hook ergonomics (`before_agent_start` / `turn_start`). **100% of the code in this repository** (`src/`, `extensions/`, `tests/`, `scripts/`, `policy.yaml`, `POLICY.md`, `docs/`, and `interim/`) was written original for Copperline's router.
 - **Documentation & Citations:** See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/REFERENCES.md](docs/REFERENCES.md), and [interim/SOURCES.md](interim/SOURCES.md).
