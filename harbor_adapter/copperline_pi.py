@@ -91,9 +91,14 @@ class CopperlinePi(Pi):
 
         for key in (
             "GEMINI_API_KEY",
-            "OPENROUTER_API_KEY",
+            "GEMINI_API_KEY_BACKUP",
+            "GEMINI_API_KEY_2",
             "GEMINI_API_KEY_BACKUP_1",
             "GEMINI_API_KEY_BACKUP_2",
+            "OPENROUTER_API_KEY",
+            "OPENROUTER_API_KEY_BACKUP",
+            "OPENROUTER_API_KEY_2",
+            "ROUTER_ENGINE",
         ):
             val = os.environ.get(key)
             if val and key not in merged_env:

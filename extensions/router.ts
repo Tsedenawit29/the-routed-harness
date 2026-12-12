@@ -101,7 +101,7 @@ export interface PiEventBus {
 export interface PiExtensionAPI {
   on(
     event: string,
-    listener: (event: Record<string, unknown>, ctx?: PiExtensionContext) => Promise<void> | void
+    listener: (event: Record<string, unknown>, ctx?: PiExtensionContext) => Promise<unknown> | unknown
   ): void;
   registerCommand(name: string, spec: PiCommandSpec): void;
   registerTool<TParams = Record<string, unknown>>(tool: PiToolSpec<TParams>): void;
@@ -119,6 +119,7 @@ export interface CopperlineRouterOptions {
   engine?: DecisionEngine;
   nowMs?: () => number;
   sleepMs?: (ms: number) => Promise<void>;
+  tier2MinIntervalMs?: number;
   subtaskExecutor?: SubtaskExecutor;
 }
 
@@ -316,6 +317,120 @@ interface PendingTurnDecision {
   thinkingBlocksDropped: boolean;
 }
 
+function extractRetryAfterSec(errCandidate: unknown): number | undefined {
+  if (!errCandidate || typeof errCandidate !== "object") {
+    return undefined;
+  }
+  const msg =
+    typeof (errCandidate as Record<string, unknown>).message === "string"
+      ? ((errCandidate as Record<string, unknown>).message as string)
+      : JSON.stringify(errCandidate);
+  const match =
+    msg.match(/retryDelay["'\\:\s]+(\d+(?:\.\d+)?)s/i) ??
+    msg.match(/retry in\s+(\d+(?:\.\d+)?)s/i) ??
+    msg.match(/retry[-_ ]after["'\\:\s]+(\d+(?:\.\d+)?)/i);
+  if (!match) {
+    return undefined;
+  }
+  const sec = Number(match[1]);
+  if (!Number.isFinite(sec) || sec <= 0 || sec > 65) {
+    return undefined;
+  }
+  return sec;
+}
+
+/**
+ * Gemini rejects cross-provider assistant toolCall history lacking Google thought_signature.
+ * When targeting Google, flatten non-Google toolCall + matching toolResult messages into plain text
+ * while leaving same-provider history (and warm-cache OpenRouter calls) byte-identical.
+ */
+export function sanitizeCrossProviderHistoryForGoogle(
+  messages: readonly unknown[],
+  targetProvider: string,
+  targetModelId: string
+): unknown[] | undefined {
+  if (targetProvider !== "google") {
+    return undefined;
+  }
+
+  const convertedToolCallIds = new Set<string>();
+  let mutated = false;
+  const result: unknown[] = [];
+
+  for (const rawMsg of messages) {
+    if (!rawMsg || typeof rawMsg !== "object") {
+      result.push(rawMsg);
+      continue;
+    }
+    const msg = rawMsg as Record<string, unknown>;
+
+    if (msg.role === "assistant" && Array.isArray(msg.content)) {
+      const sameModel = msg.provider === targetProvider && msg.model === targetModelId;
+      const hasIncompatibleToolCall = msg.content.some((block) => {
+        if (!block || typeof block !== "object") return false;
+        const b = block as Record<string, unknown>;
+        return b.type === "toolCall" && (!sameModel || typeof b.thoughtSignature !== "string");
+      });
+
+      if (!hasIncompatibleToolCall) {
+        result.push(rawMsg);
+        continue;
+      }
+
+      mutated = true;
+      const lines: string[] = [];
+      for (const block of msg.content) {
+        if (!block || typeof block !== "object") continue;
+        const b = block as Record<string, unknown>;
+        if (b.type === "text" && typeof b.text === "string" && b.text.trim()) {
+          lines.push(b.text.trim());
+        } else if (b.type === "toolCall") {
+          if (typeof b.id === "string") {
+            convertedToolCallIds.add(b.id);
+          }
+          const argsText = JSON.stringify(b.arguments ?? {});
+          lines.push(`[Prior tool call (${String(msg.model ?? msg.provider ?? "prior")}): ${String(b.name)}(${argsText})]`);
+        }
+        // Drop incompatible non-Google thinking blocks on cross-model handoff.
+      }
+      result.push({
+        ...msg,
+        content: [{ type: "text", text: lines.join("\n") || "[Prior assistant turn]" }]
+      });
+      continue;
+    }
+
+    if (
+      msg.role === "toolResult" &&
+      typeof msg.toolCallId === "string" &&
+      convertedToolCallIds.has(msg.toolCallId)
+    ) {
+      mutated = true;
+      const contentArr = Array.isArray(msg.content) ? msg.content : [];
+      const textOut = contentArr
+        .map((c) => (c && typeof c === "object" && (c as Record<string, unknown>).type === "text" ? String((c as Record<string, unknown>).text ?? "") : ""))
+        .filter(Boolean)
+        .join("\n")
+        .slice(0, 6000);
+      result.push({
+        role: "user",
+        content: [
+          {
+            type: "text",
+            text: `[Tool result (${String(msg.toolName ?? "tool")}${msg.isError ? ", error" : ""}]:\n${textOut || "(no text output)"}`
+          }
+        ],
+        timestamp: typeof msg.timestamp === "number" ? msg.timestamp : Date.now()
+      });
+      continue;
+    }
+
+    result.push(rawMsg);
+  }
+
+  return mutated ? result : undefined;
+}
+
 /**
  * Creates and wires the Copperline Pi Model Router onto a Pi ExtensionAPI instance.
  */
@@ -359,6 +474,22 @@ export function createCopperlineRouterExtension(
   let cumulativeReferenceCostUsd = 0;
   let pendingTurn: PendingTurnDecision | null = null;
   let lastReceipt: string | null = null;
+  const tier2MinIntervalMs = Math.max(0, options.tier2MinIntervalMs ?? 0);
+  let lastTier2CallMs: number | null = null;
+  const consecutiveErrorsByProvider: Record<string, number> = {};
+
+  async function paceTier2IfNeeded(tier: Tier): Promise<void> {
+    if (tier !== 2) {
+      return;
+    }
+    if (tier2MinIntervalMs > 0 && lastTier2CallMs !== null) {
+      const elapsed = Math.max(0, nowMs() - lastTier2CallMs);
+      if (elapsed < tier2MinIntervalMs) {
+        await sleepMs(tier2MinIntervalMs - elapsed);
+      }
+    }
+    lastTier2CallMs = nowMs();
+  }
 
   async function applyTierToPi(
     tier: Tier,
@@ -419,6 +550,20 @@ export function createCopperlineRouterExtension(
       estimatedContextTokens = Math.max(estimatedContextTokens, Math.ceil(prompt.length / 4));
     }
     // Intentionally return undefined so outgoing system prompt & history prefix stay byte-identical.
+  });
+
+  // Lifecycle: context -> sanitize cross-provider toolCalls lacking Gemini thought_signature ONLY when switching to Google
+  pi.on("context", (event) => {
+    if (!Array.isArray(event.messages)) {
+      return undefined;
+    }
+    const targetModel = getModelConfig(policy, currentTier);
+    const sanitized = sanitizeCrossProviderHistoryForGoogle(
+      event.messages,
+      targetModel.provider,
+      targetModel.model_id
+    );
+    return sanitized ? { messages: sanitized } : undefined;
   });
 
   // Lifecycle: session_compact / session_before_compact -> immediate cache reset
@@ -570,6 +715,7 @@ export function createCopperlineRouterExtension(
       });
       currentTier = pinnedTier;
       await applyTierToPi(currentTier, policyDecision.effort, ctx);
+      await paceTier2IfNeeded(currentTier);
 
       pendingTurn = {
         turn: snapshot.turn,
@@ -640,6 +786,7 @@ export function createCopperlineRouterExtension(
 
     currentTier = chosenTier;
     await applyTierToPi(chosenTier, effectiveEffort, ctx);
+    await paceTier2IfNeeded(chosenTier);
 
     pendingTurn = {
       turn: snapshot.turn,
@@ -703,23 +850,48 @@ export function createCopperlineRouterExtension(
     let errorEvent: ErrorSwitchEvent | null = null;
     let outcome: TaskOutcome = "ok";
 
-    const errCandidate = event.error ?? event.statusCode ?? event.status;
+    const errCandidate =
+      event.error ??
+      event.statusCode ??
+      event.status ??
+      (msgObj?.errorMessage ? { message: String(msgObj.errorMessage) } : undefined) ??
+      (msgObj?.error && typeof msgObj.error === "object" ? msgObj.error : undefined) ??
+      (respObj?.errorMessage ? { message: String(respObj.errorMessage) } : undefined);
     const classifiedStatus = classifyStatusCode(errCandidate);
+    const tierModelCfg = getModelConfig(policy, tierUsed);
     if (classifiedStatus !== null) {
       outcome = "provider_error";
       const snapshot = signalTracker.getSnapshot(nowMs());
       const requiredFloorTier = getRequiredFloorForPaths(policy, snapshot.touchedPaths);
-      const attempt = typeof event.attempt === "number" ? event.attempt : 0;
+      const prevErrCount = consecutiveErrorsByProvider[tierModelCfg.provider] ?? 0;
+      const attempt = typeof event.attempt === "number" ? event.attempt : prevErrCount;
+      consecutiveErrorsByProvider[tierModelCfg.provider] = prevErrCount + 1;
+      const retryAfterSec = extractRetryAfterSec(errCandidate);
       const errDecision = errorGuard.handleError({
         policy,
         statusCode: classifiedStatus,
         attempt,
         currentTier: tierUsed,
         requiredFloorTier,
+        retryAfterSec,
         nowIso: new Date(nowMs()).toISOString()
       });
       errorEvent = errDecision.event;
 
+      if (errDecision.event?.toKeySlot && errDecision.event.toKeySlot !== errDecision.event.fromKeySlot) {
+        const rotatedProvider = errDecision.event.toProvider;
+        const rotatedSlot = errorGuard.getActiveKeySlot(rotatedProvider);
+        if (rotatedSlot) {
+          if (rotatedProvider === "google") {
+            process.env.GEMINI_API_KEY = rotatedSlot.apiKey;
+          } else if (rotatedProvider === "openrouter") {
+            process.env.OPENROUTER_API_KEY = rotatedSlot.apiKey;
+          }
+        }
+      }
+      if (errDecision.backoffMs > 0) {
+        await sleepMs(Math.min(errDecision.backoffMs, 65_000));
+      }
       if (errDecision.requestShortenContext) {
         signalTracker.recordCompaction();
         await ctx?.compact?.();
@@ -735,6 +907,8 @@ export function createCopperlineRouterExtension(
         currentTier = errDecision.nextTier;
         await applyTierToPi(currentTier, "high", ctx);
       }
+    } else {
+      consecutiveErrorsByProvider[tierModelCfg.provider] = 0;
     }
 
     const hadProgress =
@@ -925,9 +1099,11 @@ export default function copperlineRouterExtension(pi: PiExtensionAPI): Copperlin
   const extensionDir = path.dirname(fileURLToPath(import.meta.url));
   const defaultPolicyPath = path.resolve(extensionDir, "../policy.yaml");
   const defaultEnvPath = path.resolve(extensionDir, "../.env");
+  const parsedTier2Interval = Number(process.env.COPPERLINE_TIER2_MIN_INTERVAL_MS ?? "12500");
   return createCopperlineRouterExtension(pi, {
     policyPath: process.env.COPPERLINE_POLICY_PATH || defaultPolicyPath,
     envFilePath: process.env.COPPERLINE_ENV_FILE || defaultEnvPath,
-    tracesDir: process.env.COPPERLINE_TRACES_DIR || path.resolve(process.cwd(), "traces")
+    tracesDir: process.env.COPPERLINE_TRACES_DIR || path.resolve(process.cwd(), "traces"),
+    tier2MinIntervalMs: Number.isFinite(parsedTier2Interval) ? parsedTier2Interval : 12500
   });
 }
