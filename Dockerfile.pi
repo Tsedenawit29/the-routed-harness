@@ -15,7 +15,8 @@ WORKDIR /workspace
 COPY package.json package-lock.json tsconfig.json ./
 RUN npm ci --no-audit --no-fund
 
-COPY policy.yaml POLICY.md README.md ./
+COPY policy.yaml POLICY.md README.md Dockerfile.pi .dockerignore ./
+COPY docs ./docs
 COPY src ./src
 COPY extensions ./extensions
 COPY tests ./tests

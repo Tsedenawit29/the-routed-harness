@@ -31,12 +31,15 @@ class FakePiHarness implements PiExtensionAPI {
       }
     },
     modelRegistry: {
-      find: (pred) => {
+      find: (providerOrPred: string | ((m: PiModelDescriptor) => boolean), modelId?: string) => {
         const models: PiModelDescriptor[] = [
           { provider: "openrouter", id: "nvidia/nemotron-3-ultra-550b-a55b:free" },
           { provider: "google", id: "gemini-4-hydrogen" }
         ];
-        return models.find(pred);
+        if (typeof providerOrPred === "function") {
+          return models.find(providerOrPred);
+        }
+        return models.find((m) => m.provider === providerOrPred && m.id === modelId);
       }
     }
   };

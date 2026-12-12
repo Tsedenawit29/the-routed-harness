@@ -103,6 +103,9 @@ npm test
 ```
 This builds `copperline-pi-router:local` with pinned `@earendil-works/pi-coding-agent@1.9.1`, starts Pi on Tier 1 (`openrouter/nvidia/nemotron-3-ultra-550b-a55b:free`), triggers `sensitive_path_floor:payments/**` via `pi.setModel(gemini-4-hydrogen)`, and writes empirical proof to `runs/setmodel-report.json` and `traces/<session-id>.jsonl`.
 
+**Observed Docker Verification (`@earendil-works/pi-coding-agent@1.9.1`):**
+- `verdict: "TAKES_EFFECT_IMMEDIATELY"` (`immediateMatches: 2/2`, `setModelCalls: 2`, `turnsObserved: 2`): calling `await pi.setModel(...)` inside `turn_start` switches the active model on the **very next LLM call** (`gemini-4-hydrogen` answered Turn 1 directly, logging `providerFormat: "pi-ai"`, `actualSpendUsd: 0`, and `referenceCostUsd` breakdown in `traces/`).
+
 To open an interactive containerized Pi session and test `/route`, `/route why`, `/route off`, `/route on`, and `/route receipt`:
 ```bash
 docker run --rm -it \

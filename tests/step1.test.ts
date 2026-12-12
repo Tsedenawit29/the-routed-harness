@@ -282,6 +282,18 @@ test("normalizeUsagePayload prevents phantom spend across provider schemas and t
   assert.equal(google.cachedReadTokens, 6000);
   assert.equal(google.uncachedInputTokens, 2000);
 
+  const piAi = normalizeUsagePayload({
+    input: 2000,
+    cacheRead: 6000,
+    cacheWrite: 0,
+    output: 600
+  });
+  assert.equal(piAi.providerFormat, "pi-ai");
+  assert.equal(piAi.totalInputTokens, 8000);
+  assert.equal(piAi.cachedReadTokens, 6000);
+  assert.equal(piAi.uncachedInputTokens, 2000);
+  assert.equal(piAi.outputTokens, 600);
+
   const tier1Costs = computeCallCosts(policy, 1, openai);
   assert.equal(tier1Costs.actualSpendUsd, 0);
   // (2000 + 6000*0.4)*0.25/1e6 + 600*2.00/1e6 = 0.0011 + 0.0012 = 0.0023

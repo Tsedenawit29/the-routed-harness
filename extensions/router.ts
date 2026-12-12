@@ -53,7 +53,7 @@ export interface PiModelDescriptor {
 }
 
 export interface PiModelRegistry {
-  find?(predicate: (model: PiModelDescriptor) => boolean): PiModelDescriptor | undefined;
+  find?(providerOrPredicate: string | ((model: PiModelDescriptor) => boolean), modelId?: string): PiModelDescriptor | undefined;
   getAll?(): PiModelDescriptor[];
 }
 
@@ -89,6 +89,11 @@ export interface PiToolSpec<TParams = Record<string, unknown>> {
   }>;
 }
 
+export interface PiEventBus {
+  on(channel: string, handler: (data: unknown) => void): (() => void) | void;
+  emit(channel: string, data: unknown): void;
+}
+
 /**
  * Structural interface matching `@earendil-works/pi-coding-agent` ExtensionAPI.
  */
@@ -101,6 +106,7 @@ export interface PiExtensionAPI {
   registerTool<TParams = Record<string, unknown>>(tool: PiToolSpec<TParams>): void;
   setModel?(model: PiModelDescriptor): Promise<boolean> | boolean;
   setThinkingLevel?(level: ReasoningEffort | string): void;
+  events?: PiEventBus;
 }
 
 export interface CopperlineRouterOptions {
@@ -151,18 +157,48 @@ function resolvePiModelDescriptor(
   modelConfig: ModelConfig
 ): PiModelDescriptor {
   const registry = ctx?.modelRegistry;
-  if (registry?.find) {
-    const found = registry.find((m) => {
-      const id = String(m.id ?? "");
-      const prov = String(m.provider ?? "");
-      return (
-        id === modelConfig.model_id ||
-        `${prov}/${id}` === `${modelConfig.provider}/${modelConfig.model_id}` ||
-        `${prov}/${id}` === modelConfig.model_id
-      );
-    });
-    if (found) {
-      return found;
+  if (registry) {
+    if (typeof registry.find === "function" && registry.find.length >= 2) {
+      const exact = registry.find(modelConfig.provider, modelConfig.model_id);
+      if (exact) {
+        return exact;
+      }
+      if (modelConfig.model_id.includes("/")) {
+        const bareId = modelConfig.model_id.slice(modelConfig.model_id.indexOf("/") + 1);
+        const byBare = registry.find(modelConfig.provider, bareId);
+        if (byBare) {
+          return byBare;
+        }
+      }
+    }
+    if (typeof registry.getAll === "function") {
+      const all = registry.getAll();
+      const matched = all.find((m) => {
+        const id = String(m.id ?? "");
+        const prov = String(m.provider ?? "");
+        return (
+          id === modelConfig.model_id ||
+          `${prov}/${id}` === `${modelConfig.provider}/${modelConfig.model_id}` ||
+          `${prov}/${id}` === modelConfig.model_id
+        );
+      });
+      if (matched) {
+        return matched;
+      }
+    }
+    if (typeof registry.find === "function" && registry.find.length === 1) {
+      const found = registry.find((m) => {
+        const id = String(m.id ?? "");
+        const prov = String(m.provider ?? "");
+        return (
+          id === modelConfig.model_id ||
+          `${prov}/${id}` === `${modelConfig.provider}/${modelConfig.model_id}` ||
+          `${prov}/${id}` === modelConfig.model_id
+        );
+      });
+      if (found) {
+        return found;
+      }
     }
   }
   return {
@@ -331,7 +367,14 @@ export function createCopperlineRouterExtension(
     const modelCfg = getModelConfig(policy, tier);
     if (pi.setModel) {
       const descriptor = resolvePiModelDescriptor(ctx, modelCfg);
-      await pi.setModel(descriptor);
+      const ok = Boolean(await pi.setModel(descriptor));
+      pi.events?.emit("copperline:setmodel", {
+        turn: signalTracker.getSnapshot(nowMs()).turn,
+        requestedProvider: descriptor.provider ?? modelCfg.provider,
+        requestedModelId: descriptor.id ?? modelCfg.model_id,
+        setModelReturnValue: ok,
+        timestamp: new Date(nowMs()).toISOString()
+      });
     }
     if (pi.setThinkingLevel) {
       pi.setThinkingLevel(effort);
@@ -384,15 +427,18 @@ export function createCopperlineRouterExtension(
   pi.on("session_compact", handleCompaction);
   pi.on("session_before_compact", handleCompaction);
 
-  // Lifecycle: tool_result -> track file edits & bash test failures
-  pi.on("tool_result", (event) => {
-    const toolName = String(event.toolName ?? event.name ?? "").toLowerCase();
+  const pendingToolArgs = new Map<string, { toolName: string; args: Record<string, unknown> }>();
+
+  const recordToolEvent = (
+    toolNameRaw: unknown,
+    argsRaw: unknown,
+    exitCodeRaw: unknown,
+    isErrorRaw: unknown,
+    commandRaw?: unknown
+  ): void => {
+    const toolName = String(toolNameRaw ?? "").toLowerCase();
     const args =
-      event.args && typeof event.args === "object"
-        ? (event.args as Record<string, unknown>)
-        : event.input && typeof event.input === "object"
-          ? (event.input as Record<string, unknown>)
-          : {};
+      argsRaw && typeof argsRaw === "object" ? (argsRaw as Record<string, unknown>) : {};
 
     const candidatePath =
       typeof args.path === "string"
@@ -410,15 +456,48 @@ export function createCopperlineRouterExtension(
     }
 
     if (toolName === "bash" || toolName.includes("shell") || toolName.includes("command")) {
-      const command = typeof args.command === "string" ? args.command : String(event.command ?? "");
+      const command = typeof args.command === "string" ? args.command : String(commandRaw ?? "");
       const exitCode =
-        typeof event.exitCode === "number"
-          ? event.exitCode
-          : event.isError === true
-            ? 1
-            : 0;
+        typeof exitCodeRaw === "number" ? exitCodeRaw : isErrorRaw === true ? 1 : 0;
       signalTracker.recordCommandResult(command, exitCode);
     }
+  };
+
+  pi.on("tool_execution_start", (event) => {
+    const callId = typeof event.toolCallId === "string" ? event.toolCallId : "";
+    const toolName = String(event.toolName ?? "");
+    const args =
+      event.args && typeof event.args === "object"
+        ? (event.args as Record<string, unknown>)
+        : {};
+    if (callId) {
+      pendingToolArgs.set(callId, { toolName, args });
+    }
+  });
+
+  pi.on("tool_execution_end", (event) => {
+    const callId = typeof event.toolCallId === "string" ? event.toolCallId : "";
+    const saved = callId ? pendingToolArgs.get(callId) : undefined;
+    if (callId) {
+      pendingToolArgs.delete(callId);
+    }
+    recordToolEvent(
+      event.toolName ?? saved?.toolName,
+      event.args ?? saved?.args,
+      event.exitCode,
+      event.isError,
+      event.command
+    );
+  });
+
+  pi.on("tool_result", (event) => {
+    recordToolEvent(
+      event.toolName ?? event.name,
+      event.args ?? event.input,
+      event.exitCode,
+      event.isError,
+      event.command
+    );
   });
 
   // Lifecycle: turn_start -> Level 1 per-call routing decision BEFORE every LLM call

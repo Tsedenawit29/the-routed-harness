@@ -28,7 +28,7 @@ export interface SwitchEvaluation {
 }
 
 export interface NormalizedUsage {
-  providerFormat: "anthropic" | "openai" | "google" | "generic";
+  providerFormat: "anthropic" | "openai" | "google" | "pi-ai" | "generic";
   totalInputTokens: number;
   cachedReadTokens: number;
   cachedWriteTokens: number;
@@ -238,6 +238,24 @@ export function normalizeUsagePayload(raw: unknown): NormalizedUsage {
       : root.usageMetadata && typeof root.usageMetadata === "object"
         ? (root.usageMetadata as Record<string, unknown>)
         : root;
+
+  // Pi (@earendil-works/pi-ai) AssistantMessage.usage: { input, output, cacheRead, cacheWrite }
+  if ("input" in u || "cacheRead" in u || "cacheWrite" in u) {
+    const uncachedInputTokens = asNonNegInt(u.input);
+    const cachedReadTokens = asNonNegInt(u.cacheRead);
+    const cachedWriteTokens = asNonNegInt(u.cacheWrite);
+    const outputTokens = asNonNegInt(u.output);
+    const totalInputTokens = uncachedInputTokens + cachedReadTokens + cachedWriteTokens;
+    return {
+      providerFormat: "pi-ai",
+      totalInputTokens,
+      cachedReadTokens,
+      cachedWriteTokens,
+      uncachedInputTokens,
+      outputTokens,
+      totalTokens: totalInputTokens + outputTokens
+    };
+  }
 
   // Anthropic Messages API: input_tokens excludes cache_read_input_tokens & cache_creation_input_tokens.
   if ("cache_read_input_tokens" in u || "cache_creation_input_tokens" in u) {

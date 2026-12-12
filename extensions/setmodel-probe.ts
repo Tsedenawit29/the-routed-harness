@@ -94,20 +94,46 @@ export function attachSetModelProbe(
   const setModelCalls: SetModelCallRecord[] = [];
   const observedLlmCalls: ObservedLlmCallRecord[] = [];
 
+  const recordCall = (rec: SetModelCallRecord): void => {
+    const duplicate = setModelCalls.some(
+      (existing) =>
+        existing.turn === rec.turn &&
+        existing.requestedModelId === rec.requestedModelId &&
+        existing.timestamp === rec.timestamp
+    );
+    if (!duplicate) {
+      setModelCalls.push(rec);
+    }
+    pendingSetModel = rec;
+  };
+
+  pi.events?.on("copperline:setmodel", (data) => {
+    if (!data || typeof data !== "object") {
+      return;
+    }
+    const d = data as Record<string, unknown>;
+    recordCall({
+      turn: typeof d.turn === "number" ? d.turn : turnCounter,
+      phase: currentPhase,
+      requestedProvider: typeof d.requestedProvider === "string" ? d.requestedProvider : undefined,
+      requestedModelId: String(d.requestedModelId ?? ""),
+      setModelReturnValue: Boolean(d.setModelReturnValue),
+      timestamp: typeof d.timestamp === "string" ? d.timestamp : new Date().toISOString()
+    });
+  });
+
   if (typeof pi.setModel === "function") {
     const originalSetModel = pi.setModel.bind(pi);
     pi.setModel = async (descriptor: PiModelDescriptor): Promise<boolean> => {
       const ok = Boolean(await originalSetModel(descriptor));
-      const rec: SetModelCallRecord = {
+      recordCall({
         turn: turnCounter,
         phase: currentPhase,
         requestedProvider: descriptor.provider,
         requestedModelId: descriptor.id,
         setModelReturnValue: ok,
         timestamp: new Date().toISOString()
-      };
-      setModelCalls.push(rec);
-      pendingSetModel = rec;
+      });
       return ok;
     };
   }
