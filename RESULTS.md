@@ -29,6 +29,10 @@ Actual spend was **`$0.00`** across all three configurations (Google AI Studio &
 | **Median Wall-Clock / Task** | `146.8 s` (`110.1 s`–`3,341.8 s`) | `222.4 s` (`185.1 s`–`855.2 s`) | `278.2 s` (`191.5 s`–`767.0 s`) |
 | **Model Switches** | `0` | `0` | **`3`** (`1` per executed task) |
 
+### Aggregate Comparison Summary (In Words)
+
+At the aggregate level across the 5 held-out tasks, **Config B is the overall winner (`1/5` passed, `90.08%` cache hit rate, `$0.2780` total/per-passed reference cost, `$0.00` actual spend)**, while **Config Best is strictly worse than Config A on every aggregate operational metric**: both Config Best and Config A passed `0 / 5` tasks, yet Config Best suffered **`2` container setup exceptions versus `0` on Config A**, incurred **`3.88x` higher total reference cost (`$0.8636` vs `$0.2226`)**, cut the **aggregate cache hit rate nearly in half (`30.94%` vs `60.33%`)**, ran slower on **median call latency (`5,632 ms` vs `3,992 ms`)**, and took longer on **median wall-clock time per task (`278.2 s` vs `146.8 s`)**. Compared against Config B (`1/5`), Config Best dropped pass rate from `20%` (`1/5`) to `0%` (`0/5`). For calibrated evidence claims, caveats, and the deployment recommendation, see [`CLAIMS.md`](CLAIMS.md), [`KNOWN_GAPS.md`](KNOWN_GAPS.md), and [`MEMO.md`](MEMO.md).
+
 ---
 
 ## Per-Task Breakdown (`HELDOUT.md` IDs Only)

@@ -44,7 +44,7 @@ Before every LLM call (Level 1 `turn_start`) and every isolated sub-task (Level 
 3. **Step-Down Guard (`evaluateStepDown` in `src/signals.ts`):** Holds `tier_2 -> tier_1` transitions unless clean-turn and cold-cache conditions are met.
 4. **Cache Switch-Cost Economics (`evaluateSwitchEconomics` in `src/economics.ts`):** Compares stay vs. switch reference cost and blocks uneconomical warm-cache switches unless forced by policy or at an isolated sub-task boundary.
 
-Outgoing system prompts and conversation history prefixes are **never** rewritten by `before_agent_start` (prevents `prompt-prefix-cache-reset`).
+Outgoing system prompts and conversation history prefixes are **never** rewritten outside Level 2 sub-tasks: `before_agent_start` returns `undefined`, and the extension registers no `context`, `context_with_system`, or `before_provider_request` hooks (prevents `prompt-prefix-cache-reset`).
 
 ---
 
@@ -53,7 +53,12 @@ Outgoing system prompts and conversation history prefixes are **never** rewritte
 - `payments/**` → `min_tier: 2` (`ruleFired: "sensitive_path_floor:payments/**"`)
 - `auth/**` → `min_tier: 2` (`ruleFired: "sensitive_path_floor:auth/**"`)
 
-Nothing in task wording, engine output, cost ceilings, or `429` error fallbacks can route a turn or sub-task below `min_tier: 2` once any touched or referenced path matches `payments/**` or `auth/**`.
+Nothing in task wording, engine output, cost ceilings, or `429` error fallbacks can route a turn or sub-task below `min_tier: 2` **once a matching sensitive path is identified**. Path identification happens through three concrete inputs:
+- Prompt path tokens extracted read-only in `before_agent_start` via `PATH_TOKEN_RE` (`\b(?:payments|auth|src|extensions|docs|tests|eval|interim)\/[A-Za-z0-9._/-]+`),
+- File path arguments (`path`, `filePath`, `file`) inspected on `tool_execution_start`, `tool_execution_end`, and `tool_result`, or
+- Explicit `touchedPaths` passed to a Level 2 `route_subtask` invocation.
+
+*(Condition boundary: if a prompt mentions billing or login in prose without naming a `payments/**` or `auth/**` path token, `requiredFloorTier` stays `1` until a tool accesses or a prompt names a matching path.)*
 
 ---
 
@@ -74,14 +79,21 @@ Permits `tier_2 -> tier_1` step-down only when **all** conditions hold:
 
 ---
 
-## 6. Cache Warmth, Compaction & Switch-Cost Guard (`rules.no_switch`, `src/economics.ts`)
+## 6. Cache Warmth, Context Integrity & Switch-Cost Guard (`rules.no_switch`, `src/economics.ts`)
 
 - **Cache warmth (`isPrefixCacheWarm`):** `true` iff `!compactionOccurred && 0 <= elapsedSinceLastCallSec < cache_ttl_sec` (`300s`).
-- **Compaction reset:** Pi `session_compact` / `session_before_compact` events immediately mark `compactionOccurred = true` (`cacheWarm = false` on the next call).
-- **Cross-model thinking blocks:** Model switches across providers (`openrouter` <-> `google`) record `thinkingBlocksDropped: true` in switch logs and JSONL traces.
+- **How `cacheWarm` changes `stayCostUsd` vs. `switchCostUsd` (`evaluateSwitchEconomics`):**
+  - **Staying on `currentTier`:** Prices `prefixTokens` using `stayMultiplier = cacheWarm ? currentModel.cache_read_multiplier : currentModel.cache_write_multiplier` (`0.05x` warm vs. `1.00x` cold on Tier 2; `0.40x` warm vs. `1.00x` cold on Tier 1), plus uncached `expectedNewInputTokens` and `expectedOutputTokens`.
+  - **Switching to `targetTier` mid-session:** Always loses the active provider KV prefix cache and prices `prefixTokens` at `targetModel.cache_write_multiplier` (`1.00x` cold write on both tiers).
+  - **Consequence:** When `cacheWarm === true`, staying receives the discounted `cache_read_multiplier` while switching pays `1.00x` cold write; when `cacheWarm === false` (cold after `>= 300s` idle gap or Pi compaction), staying already pays `1.00x` cold write, so switching proceeds immediately (`blockedReason: null`).
+- **Four context-integrity rules:**
+  1. **Zero main-session rewriting:** `extensions/router.ts` registers no `context`, `context_with_system`, or `before_provider_request` hooks, and `before_agent_start` returns `undefined`, leaving Pi's system prompt, tool list, and message history intact.
+  2. **Compaction reset:** Both `session_before_compact` and `session_compact` mark `compactionOccurred = true` (`cacheWarm = false` on the next call).
+  3. **Cross-model thinking-block drop logging:** Provider switches (`openrouter` <-> `google`) record `thinkingBlocksDropped: true` in switch logs and JSONL traces because Pi drops foreign thinking blocks across providers.
+  4. **Level 2 isolated child spec (`buildSubtaskWrittenSpec`):** `route_subtask` sends only a fresh written specification (`Objective`, plus optional `Target Paths`, `Constraints`, and `Scoped Context Snippets`) with zero parent history.
 - **Warm switch blocking (`evaluateSwitchEconomics`):** Unless `forcedByPolicy === true` or `isSubtaskBoundary === true`, when `cacheWarm === true`:
   - `block_if_warm_switch_cost_exceeds_stay: true` — blocks switch if `switchCostUsd > stayCostUsd` (`warm_cache_switch_cost_exceeds_stay`).
-  - `min_savings_ratio: 0.15` — blocks warm step-down if `(stayCostUsd - switchCostUsd) / stayCostUsd < 0.15`.
+  - `min_savings_ratio: 0.15` — blocks warm step-down if `(stayCostUsd - switchCostUsd) / stayCostUsd < 0.15` (`warm_cache_insufficient_savings`).
 
 ---
 

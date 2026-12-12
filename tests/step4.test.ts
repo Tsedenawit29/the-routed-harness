@@ -5,7 +5,6 @@ import path from "node:path";
 import test from "node:test";
 import {
   createCopperlineRouterExtension,
-  sanitizeCrossProviderHistoryForGoogle,
   type PiCommandSpec,
   type PiExtensionAPI,
   type PiExtensionContext,
@@ -281,62 +280,49 @@ test("tier2MinIntervalMs paces Tier 2 calls and turn_end extracts 429 retryDelay
   }
 });
 
-test("sanitizeCrossProviderHistoryForGoogle flattens non-Google toolCall/toolResult turns while preserving Google thoughtSignatures and Tier 1 calls", () => {
-  const messages = [
-    { role: "user", content: [{ type: "text", text: "Fix bug" }] },
-    {
-      role: "assistant",
-      provider: "openrouter",
-      model: "nvidia/nemotron-3-ultra-550b-a55b:free",
-      content: [
-        { type: "thinking", thinking: "internal chain" },
-        { type: "toolCall", id: "tc_1", name: "bash", arguments: { command: "pytest" } }
-      ]
-    },
-    {
-      role: "toolResult",
-      toolCallId: "tc_1",
-      toolName: "bash",
-      isError: false,
-      content: [{ type: "text", text: "1 failed" }],
-      timestamp: 12345
-    },
-    {
-      role: "assistant",
-      provider: "google",
-      model: "gemini-4-hydrogen",
-      content: [
-        {
-          type: "toolCall",
-          id: "tc_2",
-          name: "read",
-          arguments: { path: "app.py" },
-          thoughtSignature: "YWJjZA=="
+test("context integrity leaves Pi messages and prefixes untouched outside Level 2 sub-tasks", async () => {
+  const registeredEvents: string[] = [];
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "copperline-ctx-"));
+  const beforeStartReturns: unknown[] = [];
+
+  try {
+    const basePi = new VerificationHarnessPi();
+    const trackingPi: PiExtensionAPI = {
+      on(event, listener) {
+        registeredEvents.push(event);
+        if (event === "before_agent_start") {
+          basePi.on(event, async (ev, ctx) => {
+            const ret = await listener(ev, ctx);
+            beforeStartReturns.push(ret);
+          });
+        } else {
+          basePi.on(event, listener);
         }
-      ]
-    }
-  ];
+      },
+      registerCommand: (n, s) => basePi.registerCommand(n, s),
+      registerTool: (t) => basePi.registerTool(t),
+      setModel: (m) => basePi.setModel(m),
+      setThinkingLevel: (l) => basePi.setThinkingLevel(l)
+    };
 
-  assert.equal(
-    sanitizeCrossProviderHistoryForGoogle(messages, "openrouter", "nvidia/nemotron-3-ultra-550b-a55b:free"),
-    undefined
-  );
+    createCopperlineRouterExtension(trackingPi, {
+      policyPath: path.resolve(process.cwd(), "policy.yaml"),
+      envFilePath: path.join(tmpDir, ".env-none"),
+      tracesDir: tmpDir,
+      sessionId: "context-integrity-test",
+      nowMs: () => 10_000
+    });
 
-  const sanitized = sanitizeCrossProviderHistoryForGoogle(messages, "google", "gemini-4-hydrogen");
-  assert.ok(sanitized);
-  assert.equal(sanitized.length, 4);
+    assert.equal(registeredEvents.includes("context"), false);
+    assert.equal(registeredEvents.includes("context_with_system"), false);
+    assert.equal(registeredEvents.includes("before_provider_request"), false);
 
-  const convertedAssistant = sanitized[1] as { role: string; content: Array<{ type: string; text?: string }> };
-  assert.equal(convertedAssistant.role, "assistant");
-  assert.equal(convertedAssistant.content.length, 1);
-  assert.equal(convertedAssistant.content[0]?.type, "text");
-  assert.match(convertedAssistant.content[0]?.text ?? "", /bash/);
-
-  const convertedResult = sanitized[2] as { role: string; content: Array<{ type: string; text?: string }> };
-  assert.equal(convertedResult.role, "user");
-  assert.match(convertedResult.content[0]?.text ?? "", /1 failed/);
-
-  const preservedGoogle = sanitized[3] as { content: Array<{ type: string; thoughtSignature?: string }> };
-  assert.equal(preservedGoogle.content[0]?.type, "toolCall");
-  assert.equal(preservedGoogle.content[0]?.thoughtSignature, "YWJjZA==");
+    await basePi.emit("before_agent_start", {
+      prompt: "Inspect payments/ledger.ts",
+      systemPrompt: "immutable-system-prompt"
+    });
+    assert.equal(beforeStartReturns[0], undefined);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
 });
