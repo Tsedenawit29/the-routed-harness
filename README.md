@@ -43,6 +43,9 @@ Designed for Copperline's 220-engineer organization, `copperline-pi-router` deci
 ├── HELDOUT.md                       # Unchanged 5 held-out SWE-rebench task IDs
 ├── RESULTS.md                       # Held-out Harbor evaluation metrics & Config A/B/Best comparison
 ├── FAILURES.md                      # Observed failures & Brier score (0.0825) against PREDICTIONS.md
+├── CLAIMS.md                        # Calibrated claims table with confidence scores & evidence links
+├── KNOWN_GAPS.md                    # Candid inventory of limitations, regressions & unverified gaps
+├── MEMO.md                          # Executive rollout recommendation & engineer visibility guide
 ├── policy.yaml                      # Versioned fail-closed routing policy (v1.0.0)
 ├── Dockerfile.pi                    # Isolated container pinning @earendil-works/pi-coding-agent@1.9.1
 ├── .env.example                     # Safe template for GEMINI_API_KEY & OPENROUTER_API_KEY
@@ -129,7 +132,29 @@ docker run --rm -it \
 Evaluated on the 5 shared tasks in [HELDOUT.md](HELDOUT.md) (`swe-rebench/swe-rebench-leaderboard`) using **Harbor `0.28.0`**, `--env docker`, `--n-concurrent 1`, and [`scripts/harbor-heldout.sh`](scripts/harbor-heldout.sh):
 - **Configs A & B:** Built-in `harbor.agents.installed.pi:Pi` (`version=1.9.1`).
 - **Config Best:** Custom adapter [`harbor_adapter.copperline_pi:CopperlinePi`](harbor_adapter/copperline_pi.py), loading `extensions/router.ts` (`heuristic` engine) and recording traces such as [`runs/harbor-heldout/config-best/copier-org__copier-2646__3MirQ6k/agent/copperline-traces/session-2026-12-12T16-40-32-210Z.jsonl`](runs/harbor-heldout/config-best/copier-org__copier-2646__3MirQ6k/agent/copperline-traces/session-2026-12-12T16-40-32-210Z.jsonl).
-- **Outcome:** Config B won (`1/5` passed, `90.08%` cache hit, `$0.2780` ref cost, `$0.00` actual spend) over Config A (`0/5`, hit Gemini `5 RPM`/`20 RPD`) and Config Best (`0/5`, `30.94%` cache hit after early Turn-4 escalations burned Gemini `20 RPD` quota). Full metrics and Brier score (`0.0825`) are in [RESULTS.md](RESULTS.md) and [FAILURES.md](FAILURES.md).
+- **One-Shot Plugin Install & Launch (inside isolated Docker / agent container):**
+```bash
+npm install -g @earendil-works/pi-coding-agent@1.9.1 && npm ci --omit=dev --no-audit --no-fund && pi -e ./extensions/router.ts
+```
+- **Harbor `0.28.0` Held-Out Run Invocations (`HELDOUT.md`):**
+```bash
+# Wrapper script for Config A, B, and Best across all 5 tasks in HELDOUT.md
+./scripts/harbor-heldout.sh A
+./scripts/harbor-heldout.sh B
+./scripts/harbor-heldout.sh Best
+
+# Direct Harbor invocation for Config Best (CopperlinePi adapter loading extensions/router.ts)
+PYTHONPATH=. harbor run -d swe-rebench/swe-rebench-leaderboard -n 1 --env docker \
+  --ak version=1.9.1 --ak engine=heuristic --env-file .env \
+  --agent harbor_adapter.copperline_pi:CopperlinePi \
+  --model openrouter/nvidia/nemotron-3-ultra-550b-a55b:free \
+  -i swe-rebench/nesquena__hermes-webui-330_interface \
+  -i swe-rebench/pyinfra-dev__pyinfra-1679_interface \
+  -i swe-rebench/copier-org__copier-2646 \
+  -i swe-rebench/olofk__fusesoc-776_interface \
+  -i swe-rebench/sigma67__ytmusicapi-909_interface
+```
+- **Outcome & Artifacts:** Config B won (`1/5` passed, `90.08%` cache hit, `$0.2780` ref cost, `$0.00` actual spend) over Config A (`0/5`) and Config Best (`0/5`, `30.94%` cache hit, strictly worse than A on cost/cache/latency/exceptions). Full analysis is in [RESULTS.md](RESULTS.md), [FAILURES.md](FAILURES.md), [CLAIMS.md](CLAIMS.md), [KNOWN_GAPS.md](KNOWN_GAPS.md), and [MEMO.md](MEMO.md).
 - **Visual UI:** Open [`docs/dashboard.html`](docs/dashboard.html) in a browser or run `harbor view runs/harbor-heldout` to inspect trials interactively.
 
 ![Harbor Held-Out Evaluation Chart](docs/assets/eval-results.svg)

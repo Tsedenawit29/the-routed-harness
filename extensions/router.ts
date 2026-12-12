@@ -101,7 +101,7 @@ export interface PiEventBus {
 export interface PiExtensionAPI {
   on(
     event: string,
-    listener: (event: Record<string, unknown>, ctx?: PiExtensionContext) => Promise<unknown> | unknown
+    listener: (event: Record<string, unknown>, ctx?: PiExtensionContext) => Promise<void> | void
   ): void;
   registerCommand(name: string, spec: PiCommandSpec): void;
   registerTool<TParams = Record<string, unknown>>(tool: PiToolSpec<TParams>): void;
@@ -340,98 +340,6 @@ function extractRetryAfterSec(errCandidate: unknown): number | undefined {
 }
 
 /**
- * Gemini rejects cross-provider assistant toolCall history lacking Google thought_signature.
- * When targeting Google, flatten non-Google toolCall + matching toolResult messages into plain text
- * while leaving same-provider history (and warm-cache OpenRouter calls) byte-identical.
- */
-export function sanitizeCrossProviderHistoryForGoogle(
-  messages: readonly unknown[],
-  targetProvider: string,
-  targetModelId: string
-): unknown[] | undefined {
-  if (targetProvider !== "google") {
-    return undefined;
-  }
-
-  const convertedToolCallIds = new Set<string>();
-  let mutated = false;
-  const result: unknown[] = [];
-
-  for (const rawMsg of messages) {
-    if (!rawMsg || typeof rawMsg !== "object") {
-      result.push(rawMsg);
-      continue;
-    }
-    const msg = rawMsg as Record<string, unknown>;
-
-    if (msg.role === "assistant" && Array.isArray(msg.content)) {
-      const sameModel = msg.provider === targetProvider && msg.model === targetModelId;
-      const hasIncompatibleToolCall = msg.content.some((block) => {
-        if (!block || typeof block !== "object") return false;
-        const b = block as Record<string, unknown>;
-        return b.type === "toolCall" && (!sameModel || typeof b.thoughtSignature !== "string");
-      });
-
-      if (!hasIncompatibleToolCall) {
-        result.push(rawMsg);
-        continue;
-      }
-
-      mutated = true;
-      const lines: string[] = [];
-      for (const block of msg.content) {
-        if (!block || typeof block !== "object") continue;
-        const b = block as Record<string, unknown>;
-        if (b.type === "text" && typeof b.text === "string" && b.text.trim()) {
-          lines.push(b.text.trim());
-        } else if (b.type === "toolCall") {
-          if (typeof b.id === "string") {
-            convertedToolCallIds.add(b.id);
-          }
-          const argsText = JSON.stringify(b.arguments ?? {});
-          lines.push(`[Prior tool call (${String(msg.model ?? msg.provider ?? "prior")}): ${String(b.name)}(${argsText})]`);
-        }
-        // Drop incompatible non-Google thinking blocks on cross-model handoff.
-      }
-      result.push({
-        ...msg,
-        content: [{ type: "text", text: lines.join("\n") || "[Prior assistant turn]" }]
-      });
-      continue;
-    }
-
-    if (
-      msg.role === "toolResult" &&
-      typeof msg.toolCallId === "string" &&
-      convertedToolCallIds.has(msg.toolCallId)
-    ) {
-      mutated = true;
-      const contentArr = Array.isArray(msg.content) ? msg.content : [];
-      const textOut = contentArr
-        .map((c) => (c && typeof c === "object" && (c as Record<string, unknown>).type === "text" ? String((c as Record<string, unknown>).text ?? "") : ""))
-        .filter(Boolean)
-        .join("\n")
-        .slice(0, 6000);
-      result.push({
-        role: "user",
-        content: [
-          {
-            type: "text",
-            text: `[Tool result (${String(msg.toolName ?? "tool")}${msg.isError ? ", error" : ""}]:\n${textOut || "(no text output)"}`
-          }
-        ],
-        timestamp: typeof msg.timestamp === "number" ? msg.timestamp : Date.now()
-      });
-      continue;
-    }
-
-    result.push(rawMsg);
-  }
-
-  return mutated ? result : undefined;
-}
-
-/**
  * Creates and wires the Copperline Pi Model Router onto a Pi ExtensionAPI instance.
  */
 export function createCopperlineRouterExtension(
@@ -550,20 +458,6 @@ export function createCopperlineRouterExtension(
       estimatedContextTokens = Math.max(estimatedContextTokens, Math.ceil(prompt.length / 4));
     }
     // Intentionally return undefined so outgoing system prompt & history prefix stay byte-identical.
-  });
-
-  // Lifecycle: context -> sanitize cross-provider toolCalls lacking Gemini thought_signature ONLY when switching to Google
-  pi.on("context", (event) => {
-    if (!Array.isArray(event.messages)) {
-      return undefined;
-    }
-    const targetModel = getModelConfig(policy, currentTier);
-    const sanitized = sanitizeCrossProviderHistoryForGoogle(
-      event.messages,
-      targetModel.provider,
-      targetModel.model_id
-    );
-    return sanitized ? { messages: sanitized } : undefined;
   });
 
   // Lifecycle: session_compact / session_before_compact -> immediate cache reset
