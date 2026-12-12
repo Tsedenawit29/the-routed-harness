@@ -1,0 +1,33 @@
+{
+  "generatedAt": "2026-12-12T08:32:55.921Z",
+  "totalTurnsObserved": 1,
+  "setModelCalls": [
+    {
+      "turn": 1,
+      "phase": "turn_start",
+      "requestedProvider": "google",
+      "requestedModelId": "gemini-4-hydrogen",
+      "setModelReturnValue": true,
+      "timestamp": "2026-12-12T08:32:44.502Z"
+    }
+  ],
+  "observedLlmCalls": [
+    {
+      "turn": 1,
+      "observedProvider": "google",
+      "observedModelId": "gemini-4-hydrogen",
+      "precedingSetModel": {
+        "turn": 1,
+        "phase": "turn_start",
+        "requestedProvider": "google",
+        "requestedModelId": "gemini-4-hydrogen",
+        "setModelReturnValue": true,
+        "timestamp": "2026-12-12T08:32:44.502Z"
+      },
+      "tookEffectOnVeryNextCall": true,
+      "timestamp": "2026-12-12T08:32:55.918Z"
+    }
+  ],
+  "verdict": "TAKES_EFFECT_IMMEDIATELY",
+  "summary": "[SETMODEL VERIFY] verdict=TAKES_EFFECT_IMMEDIATELY | setModelCalls=1 | turnsObserved=1 | immediateMatches=1/1"
+}
