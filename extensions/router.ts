@@ -1,4 +1,5 @@
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import {
   formatEndOfTaskReceipt,
   handleRouteSlashCommand,
@@ -921,9 +922,12 @@ export function createCopperlineRouterExtension(
  * Default Pi extension entrypoint (`pi -e ./extensions/router.ts`).
  */
 export default function copperlineRouterExtension(pi: PiExtensionAPI): CopperlineRouterController {
+  const extensionDir = path.dirname(fileURLToPath(import.meta.url));
+  const defaultPolicyPath = path.resolve(extensionDir, "../policy.yaml");
+  const defaultEnvPath = path.resolve(extensionDir, "../.env");
   return createCopperlineRouterExtension(pi, {
-    policyPath: path.resolve(process.cwd(), "policy.yaml"),
-    envFilePath: path.resolve(process.cwd(), ".env"),
-    tracesDir: path.resolve(process.cwd(), "traces")
+    policyPath: process.env.COPPERLINE_POLICY_PATH || defaultPolicyPath,
+    envFilePath: process.env.COPPERLINE_ENV_FILE || defaultEnvPath,
+    tracesDir: process.env.COPPERLINE_TRACES_DIR || path.resolve(process.cwd(), "traces")
   });
 }
